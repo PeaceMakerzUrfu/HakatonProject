@@ -1,0 +1,37 @@
+name: 💼 Новый кейс сделки
+description: Добавить сделку в тестовый набор (5 классов + ловушки)
+title: "[case]: "
+labels: ["dataset"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Тип
+      options:
+        - good-deal
+        - trap-deadlock
+        - trap-ambiguity
+        - trap-double-spend
+    validations:
+      required: true
+  - type: textarea
+    id: text
+    attributes:
+      label: Условие сделки на естественном языке
+      placeholder: "Organizer передаёт товар после оплаты..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Ожидаемый вердикт и почему
+      placeholder: "accepted=false,critical=V003_DEADLOCK_STATE: ..."
+    validations:
+      required: true
+  - type: textarea
+    id: scenarios
+    attributes:
+      label: Тестовые сценарии эмулятора
+      placeholder: "happy path / отмена / таймаут / спор"
+    validations:
+      required: true

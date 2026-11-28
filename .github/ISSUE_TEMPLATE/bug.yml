@@ -1,0 +1,40 @@
+name: 🐞 Баг / зависшие деньги
+description: Неверный вердикт, баг парсера, тупиковое состояние
+title: "[bug]: "
+labels: ["bug"]
+body:
+  - type: input
+    id: case
+    attributes:
+      label: ID кейса из data/cases
+      placeholder: case_03_timeout_refund
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Компонент
+      options:
+        - interviewer
+        - composer
+        - verifier
+        - critic
+        - emulator
+        - dsl
+        - pipeline
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Воспроизведение
+      placeholder: 1. ... 2. ... 3. Получили ... Ожидали ...
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Влияние на деньги
+      description: Могут ли средства зависнуть или уйти не той стороне?
+    validations:
+      required: true

@@ -1,0 +1,39 @@
+name: ✨ Задача / агент
+description: Новая функция конвейера или улучшение агента
+title: "[feat]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: component
+    attributes:
+      label: Компонент
+      options:
+        - interviewer
+        - composer
+        - verifier
+        - critic
+        - emulator
+        - dsl
+        - metrics
+        - infra
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: Что делаем
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Критерии приёмки
+      placeholder: "- [ ] ...\n- [ ] ..."
+    validations:
+      required: true
+  - type: input
+    id: owner
+    attributes:
+      label: Ответственный (логин)
+    validations:
+      required: true
