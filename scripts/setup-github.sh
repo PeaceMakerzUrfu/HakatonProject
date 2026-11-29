@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Настройка защиты main через GitHub Rulesets (gh CLI).
-# Работает и с личным репозиторием, и с организацией (OWNER = логин организации).
+# Организация: PeaceMakerzUrfu, репозиторий: HakatonProject.
 # Команды devs/leads создаются отдельно — см. docs/setup-github.md.
-# Использование: OWNER=... REPO=... bash scripts/setup-github.sh
+# Использование: bash scripts/setup-github.sh  (значения по умолчанию уже заданы)
 set -euo pipefail
 
-OWNER="${OWNER:?Укажите OWNER: OWNER=octocat bash scripts/setup-github.sh}"
-REPO="${REPO:-digital-ruble-contract-ai}"
+OWNER="${OWNER:-PeaceMakerzUrfu}"
+REPO="${REPO:-HakatonProject}"
 CHECK_NAME="${CHECK_NAME:-test}"
 RULESET_NAME="${RULESET_NAME:-main: only via approved PR}"
 

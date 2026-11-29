@@ -51,6 +51,9 @@ scripts/         setup-github.sh — настройка защиты `main`
 ## Быстрый старт
 
 ```bash
+git clone git@github.com:PeaceMakerzUrfu/HakatonProject.git
+cd HakatonProject
+
 python3 -m venv .venv && source .venv/bin/activate
 python -m pip install -e '.[dev]'
 make test          # или: python -m pytest -q
@@ -71,7 +74,7 @@ make check-dsl FILE=examples/delivery.dsl
 ## Правила работы с репозиторием
 
 **Прямой push в `main` запрещён.** Только PR, зелёный CI и одобрение тимлида
-(CODEOWNERS). Для команды рекомендуется GitHub Organization с командами `devs`
+(CODEOWNERS). Репозиторий: `PeaceMakerzUrfu/HakatonProject`, команды `devs`
 и `leads`. Настройка — в [docs/setup-github.md](docs/setup-github.md),
 ежедневный Process — в [docs/dev-process.md](docs/dev-process.md).
 

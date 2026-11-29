@@ -1,5 +1,5 @@
 [project]
-name = "digital-ruble-contract-ai"
+name = "hakatonproject"
 version = "0.1.0"
 description = "AI pipeline for turning natural-language deals into verified digital-ruble smart contracts"
 readme = "README.md"

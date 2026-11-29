@@ -55,7 +55,7 @@ Conventional Commits: `feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`.
 
 Каждый владелец — обязательный ревьюер своей зоны через CODEOWNERS (добавьте
 строки), но финальное одобрение в `main` — за тимлидом. В организации используйте
-записи `@ORG/leads` и `@ORG/agent-critic` вместо личных логинов — так права
+записи `@PeaceMakerzUrfu/leads` и `@PeaceMakerzUrfu/agent-critic` вместо личных логинов — так права
 переживают уход участника.
 
 ## График

@@ -34,30 +34,23 @@ gh auth status
 
 ### Организация (рекомендуется)
 
-Для команды из 6 человек лучше создать организацию:
+Организация **`PeaceMakerzUrfu`** уже создана. Осталось закрепить имена и
+создать репозиторий **`HakatonProject`**.
 
-```text
-https://github.com/organizations/new
-```
+Плюсы организации: коллабораторы через команды вместо 5 отдельных приглашений,
+общие секреты, Audit log и `@PeaceMakerzUrfu/leads` в CODEOWNERS.
 
-Плюсы: команды и роли вместо 5 отдельных коллабораторов, общий доступ к секретам,
-Audit log, чистая transferred-история после хакатона, `@ORG/leads` в CODEOWNERS.
+Минус: owner всё равно может менять repo-level правила на бесплатном тарифе
+(см. ограничение выше).
 
-Минусы: 10 минут на настройку и то, что owner всё равно может менять правила
-репозитория на бесплатном тарифе (см. ограничение выше).
-
-Создайте организацию через UI, затем:
+Выставьте базовые права организации:
 
 ```bash
+export OWNER="PeaceMakerzUrfu"
+export REPO="HakatonProject"
+
 gh api -X PATCH "orgs/$OWNER" -F default_repository_permission=read \
   -F members_can_create_repositories=false
-```
-
-Замените плейсхолдеры под себя:
-
-```bash
-export OWNER="<логин организации>"
-export REPO="digital-ruble-contract-ai"
 ```
 
 ## 1. Создание репозитория из каркаса
@@ -66,13 +59,10 @@ export REPO="digital-ruble-contract-ai"
 скопировали его в другую папку:
 
 ```bash
-cd ~/digital-ruble-contract-ai
+cd ~/HakatonProject
 
-# Организация (рекомендуется):
+# Репозиторий в уже существующей организации:
 gh repo create "$OWNER/$REPO" --private --org "$OWNER" --source=. --remote=origin --push
-
-# Личный репозиторий, если организация ещё не создана:
-# gh repo create "$OWNER/$REPO" --private --source=. --remote=origin --push
 ```
 
 Если репозиторий создан вручную на GitHub:
@@ -120,7 +110,7 @@ gh api -X POST "orgs/$OWNER/teams/leads/memberships/DEPUTY_LOGIN" -F role=member
 В `.github/CODEOWNERS` для организации укажите команду и замените логины:
 
 ```text
-* @witmop @ORG/leads
+* @witmop @PeaceMakerzUrfu/leads
 ```
 
 ## 3. Важный порядок: сначала CI, потом защита
