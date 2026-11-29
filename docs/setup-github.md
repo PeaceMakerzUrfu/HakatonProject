@@ -209,5 +209,5 @@ gh pr create --base main --head dev --title "Release: <дата>" --fill
 | «-Allow speculative» в ruleset | GitHub не сохранил `strict_required_status_checks_policy` | скрипт уже выставляет `strict: true`; проверьте `gh api repos/.../rulesets` |
 | тимлид не может одобрить свой PR | GitHub запрещает одобрять свой PR | одобряет заместитель из `leads` |
 | `Resource not accessible by integration` | не хватает прав у `gh` | перелогиньтесь, тимлид должен быть админом/owner |
-| `404` при добавлении в `teams/leads/memberships/...` | команда `leads` не создана или пользователь не участник организации | сначала создайте команду и/или пригласите пользователя в organization |
+| `404` при создании команды, добавлении в `memberships` или выдаче доступа команды к репозиторию | вы не видите организацию/репозиторий: неверный slug, вы не участник организации, команда или репозиторий ещё не созданы | `gh api orgs/PeaceMakerzUrfu`, `gh api user/memberships/orgs`, `gh repo view PeaceMakerzUrfu/HakatonProject`, `gh api orgs/PeaceMakerzUrfu/teams` |
 | `protected branch hook declined` при первом пуше `dev` | ruleset включили раньше первого PR | временно `enforcement: disabled`, сделать PR, включить обратно |
