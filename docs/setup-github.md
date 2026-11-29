@@ -1,253 +1,96 @@
-# Настройка GitHub: ветки участников и защита `main`
+# Настройка GitHub (для тимлида, по желанию)
 
-Цель: **все участники могут работать с репозиторием в своих ветках, но попасть в
-`main` можно только через PR с одобрением тимлида**.
+Сейчас репозиторий `PeaceMakerzUrfu/HakatonProject` создан, приватный, макет
+запушен в `main` и `dev`, CI работает и выдаёт статус `test`.
 
-Схема прав:
+**Важно:** на бесплатном приватном репозитории GitHub не даёт включить ни
+repository rulesets, ни классическую защиту веток. Оба API отвечают:
 
-| Ветка / ресурс | Кто может менять напрямую | Как попадают изменения |
+```text
+403 Upgrade to GitHub Pro or make this repository public to enable this feature
+```
+
+Поэтому прямой push в `main`/`dev` и merge без одобрения технически возможны.
+Правила работы — это договорённость команды, а не принудительная настройка
+GitHub. Об этом честно говорится в [README.md](../README.md) и
+[dev-process.md](dev-process.md).
+
+## Целевая модель
+
+| Ветка | Как работаем | Что гарантирует GitHub сейчас |
 |---|---|---|
-| `feature/*`, `fix/*`, `exp/*`, `docs/*` |любой участник с доступом `write`|свободный push в свою ветку|
-| `dev` |никто, включая админа|только PR + зелёный CI `test`|
-| `main` |никто, включая админа|только PR + зелёный CI `test` + одобрение `@PeaceMakerzUrfu/leads`|
+| `feature/*`, `fix/*`, `exp/*`, `docs/*` | свободный push в свою ветку | обычный push |
+| `dev` | PR + зелёный `test` | CI показывает статус, но не блокирует merge |
+| `main` | PR + зелёный `test` + одобрение тимлида | CI показывает статус; одобрение проверяется вручную |
 
-Строки про `dev` и `main` становятся технически обязательными только после
-включения публичного репозитория или платного тарифа — см. предупреждение ниже.
+`.github/CODEOWNERS` помечает `@witmop` и `@PeaceMakerzUrfu/leads`
+ответственными за все файлы. Без защиты веток это **не блокирует** merge —
+ведёт только как подсказка в интерфейсе PR.
 
-Это достигается тремя слоями:
+## Если захотите включить настоящую защиту
 
-1. Организация: `default_repository_permission=write` — каждый участник организации
-   может пушить в **незащищённые** ветки репозитория.
-2. Классическая защита веток `main` и `dev` через `branches/<branch>/protection`.
-   Прямые push отклоняются GitHub (`GH006`); включено `enforce_admins: true`.
-3. `.github/CODEOWNERS`: `* @witmop @PeaceMakerzUrfu/leads` — для любого файла
-   требуется одобрение тимлида/заместителя при PR в `main`.
+Нужно одно из:
 
-> **Важное ограничение, найденное на практике.** На **бесплатном приватном**
-> репозитории GitHub не даёт включить ни repository rulesets, ни классическую
-> защиту веток. Оба API отвечают
-> `403 Upgrade to GitHub Pro or make this repository public to enable this feature`.
-> Значит технически запретить прямой push можно только после того, как
-> репозиторий станет **публичным** или организация перейдёт на **GitHub Team**
-> (либо тимлид подключит **GitHub Pro**). Пока это не сделано, `main` защищён
-> только процессом и CODEOWNERS, но **не принудительно GitHub**. Скажите об этом
-> честно на защите.
+- сделать репозиторий публичным;
+- подключить GitHub Team для организации;
+- подключить GitHub Pro тимлиду.
 
-> **Ограничения GitHub, о которых честно скажите на защите.**
-> - Автор PR **не может одобрить свой PR**. Поэтому в команде `leads` должен быть
->   заместитель: он одобряет PR, которые открывает тимлид.
-> - `enforce_admins: true` запрещает админу **push напрямую**, но админ всё равно
->   может изменить саму настройку защиты через API/UI. Держите `admin` только у
->   тимлида, остальным — `write`/`maintain`.
-> - Required check должен хотя бы раз появиться на коммите. В каркасе CI уже
->   успешно отработал на `main` и `dev`, но если вы создаёте репозиторий заново —
->   сделайте тестовый PR.
-
-## 0. Подготовка (один раз)
-
-### Установка и вход
-
-<details>
-<summary>Linux</summary>
-
-```bash
-curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
-  | sudo dd of=/usr/share/keyrings/githubcli-archive-keyring.gpg
-sudo chmod go+r /usr/share/keyrings/githubcli-archive-keyring.gpg
-echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" \
-  | sudo tee /etc/apt/sources.list.d/github-cli.list >/dev/null
-sudo apt update
-sudo apt install gh
-```
-
-</details>
-<details>
-<summary>macOS / Windows</summary>
-
-- macOS: `brew install gh`
-- Windows: `winget install GitHub.cli`
-
-</details>
-
-```bash
-gh auth login                       # GitHub.com → HTTPS → браузер
-gh auth status                      # должен быть witmop и scopes repo, admin:org
-```
-
-Если `gh auth status` показывает не `witmop` или organization не видна:
-
-```bash
-gh auth refresh -s repo -s read:org -s admin:org -s workflow
-```
-
-### Создание репозитория
+После этого:
 
 ```bash
 cd /path/to/HakatonProject
-
-# Организация: у всех участников write-доступ к незащищённым веткам
-gh api -X PATCH orgs/PeaceMakerzUrfu \
-  -F default_repository_permission=write \
-  -F members_can_create_repositories=false
-
-# В старых версиях gh нет флага --org: ORGANIZATION пишется в названии
-gh repo create PeaceMakerzUrfu/HakatonProject \
-  --private \
-  --source=. \
-  --remote=origin \
-  --push
-
-# Вторая ветка для интеграции
-git push -u origin dev
-```
-
-Если репозиторий уже есть или команда прервалась до создания remote:
-
-```bash
-git remote add origin git@github.com:PeaceMakerzUrfu/HakatonProject.git
-git push -u origin main
-git push -u origin dev
-```
-
-### Команды и роли
-
-```bash
-# Участники: push (работа в feature/*, PR в dev)
-gh api -X POST orgs/PeaceMakerzUrfu/teams -f name=devs \
-  -f description='Участники хакатона: работа в своих ветках' -f privacy=closed
-gh api -X PUT orgs/PeaceMakerzUrfu/teams/devs/repos/PeaceMakerzUrfu/HakatonProject \
-  -F permission=push
-
-# Тимлид + заместитель: maintain (одобряют PR в main)
-gh api -X POST orgs/PeaceMakerzUrfu/teams -f name=leads \
-  -f description='Тимлид и заместитель: одобрение PR в main' -f privacy=closed
-gh api -X PUT orgs/PeaceMakerzUrfu/teams/leads/repos/PeaceMakerzUrfu/HakatonProject \
-  -F permission=maintain
-
-gh api -X PUT orgs/PeaceMakerzUrfu/teams/leads/memberships/witmop -F role=maintainer
-gh api -X PUT orgs/PeaceMakerzUrfu/teams/leads/memberships/DEPUTY_LOGIN -F role=maintainer
-
-# Добавить всех участников в devs (повторить для каждого логина)
-gh api -X PUT orgs/PeaceMakerzUrfu/teams/devs/memberships/USER_LOGIN -F role=member
-```
-
-> Для team API правильное значение — `permission=push`, а не `write`.
-> `write` используется только для `default_repository_permission` и для
-> collaborator API.
-
-Проверка:
-
-```bash
-gh api repos/PeaceMakerzUrfu/HakatonProject/teams \
-  --jq '.[] | .name + " " + .permission'
-# ожидаемый вывод:
-# leads maintain
-# devs push
-```
-
-`CODEOWNERS` в репозитории уже указывает на `@witmop` и
-`@PeaceMakerzUrfu/leads`. Замените `witmop`, если ваш логин другой.
-
-## 1. Первый PR: «познакомить» GitHub со статусом `test`
-
-В локальном каркасе `dev` уже содержит бутстреп-коммит
-`ci: initialize required status check`, поэтому PR будет непустым. Пока
-сделайте **тестовый PR из `dev` в `main`** (без защиты):
-
-```bash
-gh pr create --base main --head dev \
-  --title "ci: initialize required status check" \
-  --body "Первый PR: GitHub должен увидеть статус test перед включением защиты"
-
-gh pr checks --watch
-gh pr merge --squash               # лучше смержить до включения защиты
-```
-
-Если GitHub пишет `There are no changes between these branches`, обновите
-`dev` и добавьте новый бутстреп-коммит:
-
-```bash
-git switch dev && git merge --ff-only main
-git commit --allow-empty -m "ci: initialize required status check"
-git push -u origin dev
-```
-
-## 2. Включить защиту
-
-Перед запуском должен быть выполнено одно из условий:
-
-- репозиторий **публичный**, либо
-- у организации подключён **GitHub Team**, либо
-- тимлид подключил **GitHub Pro**.
-
-```bash
 bash scripts/setup-github.sh
 ```
 
-Скрипт идемпотентен: создаст или обновит защиту `main` и `dev` и выведет
-итоговые настройки. Если тариф не подходит, он остановится с понятным
-сообщением и не изменит настройки репозитория.
+Скрипт:
 
-Если оставить репозиторий бесплатным и приватным, защиту включить нельзя.
-В этом случае работайте по процессу: `feature/* → dev → main`, PR и одобрение
-`@PeaceMakerzUrfu/leads`, но прямой push технически возможен — это надо
-контролировать вручную.
+1. выставит `default_repository_permission=write` в организации;
+2. настроит squash/rebase и удаление веток после merge;
+3. создаст label’ы;
+4. включит защиту `dev`: PR + статус `test`;
+5. включит защиту `main`: PR + статус `test` + одобрение CODEOWNERS.
 
-## 3. Проверка (обязательно проделать до хакатона)
+Если тариф не подходит, скрипт остановится с понятным сообщением и ничего не
+изменит.
 
-1. **Участник** в своей ветке:
-   ```bash
-   git checkout -b feature/check-rights
-   echo test >> data/cases/README.md
-   git commit -am "test: проверка прав" && git push -u origin feature/check-rights
-   ```
-   Push должен пройти. Затем `gh pr create --base dev` → CI зелёный → любой
-   участник с доступом `push` мержит PR в `dev`.
+## Проверка после включения защиты
 
-2. **Прямой push в `dev`** должен быть отклонён:
-   ```bash
-   git checkout dev
-   git pull
-   echo x >> README.md && git commit -am "test: straight to dev" && git push
-   ```
-   Ожидается `GH006`. Откатите локальный коммит: `git reset --hard origin/dev`.
+Эти проверки имеют смысл **только если защита реально включена**:
 
-3. **Прямой push в `main`** должен быть отклонён так же (`GH006`); откат
-   `git reset --hard origin/main`.
+1. Push в `feature/check-rights` должен пройти.
+2. PR в `dev` должен требовать зелёный `test`.
+3. Прямой push в `dev` должен вернуть `GH006`.
+4. Прямой push в `main` должен вернуть `GH006`.
+5. PR в `main` без одобрения CODEOWNERS не должен мержиться.
 
-4. **PR в `main` без одобрения** не даёт кнопку Merge; после одобрения
-   `@PeaceMakerzUrfu/leads` и зелёного `test` — даёт. Проверьте на тестовом PR.
+Пока репозиторий бесплатный и приватный, пункты 3–5 не выполняются — это
+ожидаемо, а не ошибка.
 
-5. Push в `main` от имени тимлида тоже блокируется; одобряет заместитель.
+## Полезные команды
 
-## 4. Ежедневная работа
+Статус CI и PR:
 
 ```bash
-git switch dev && git pull
-git switch -c feature/<тема>          # или fix/*, exp/*, docs/*
-# ...работа...
-git push -u origin HEAD
-gh pr create --base dev --fill        # PR в dev: нужен только зелёный CI
+gh run list -R PeaceMakerzUrfu/HakatonProject --limit 5
+gh pr list -R PeaceMakerzUrfu/HakatonProject
+gh pr checks <номер> -R PeaceMakerzUrfu/HakatonProject --watch
 ```
 
-Готовую итерацию из `dev` в `main` отправляет тимлид:
+Просмотр настройки защиты (после включения):
 
 ```bash
-gh pr create --base main --head dev --title "Release: <дата>" --fill
-# одобряет @PeaceMakerzUrfu/leads (тимлид или заместитель — но не автор PR)
+gh api repos/PeaceMakerzUrfu/HakatonProject/branches/main/protection
+gh api repos/PeaceMakerzUrfu/HakatonProject/branches/dev/protection
 ```
 
-Детали — `docs/dev-process.md`.
-
-## Возможные ошибки
+Ошибки:
 
 | Симптом | Причина | Лечение |
 |---|---|---|
-| `GH006: Protected branch update failed` | прямой push в `main`/`dev` | это нормально: пушьте в `feature/*` и открывайте PR |
-| `required status check "test" is not yet known` | статус ещё не запускался на коммите | сделайте тестовый PR, дождитесь `gh pr checks --watch` |
-| PR в `main` не мержится | нет одобрения CODEOWNER или не зелёный CI | попросите `@PeaceMakerzUrfu/leads` одобрить, дождитесь `test` |
+| `Upgrade to GitHub Pro or make this repository public` | бесплатный приватный репозиторий | сделайте репозиторий публичным или подключите Pro/Team |
+| `GH006` при push | защита ветки включена | работайте через `feature/*` и PR |
+| `required status check "test" is not yet known` | статус ещё не запускался на коммите | откройте тестовый PR и дождитесь `gh pr checks --watch` |
+| PR в `main` не мержится | нет одобрения CODEOWNERS или красный CI | попросите одобрить тимлида, дождитесь `test` |
 | тимлид не может одобрить свой PR | GitHub запрещает одобрять свой PR | одобряет заместитель из `leads` |
-| `404` при добавлении в `teams/leads/memberships/...` | команда `leads` не создана или пользователь не участник организации | создайте команду и/или пригласите пользователя в organization |
-| `422 Validation Failed` на доступе команды | использовали `permission=write` | для team API нужно `permission=push` |
-| `Upgrade to GitHub Pro or make this repository public` | бесплатный приватный репозиторий: GitHub не даёт защиту веток | сделать репозиторий публичным или подключить GitHub Pro/Team; иначе защита только процессом |
+| `422 Validation Failed` на доступе команды | для team API использовали `write` | нужно `permission=push` |
 | `Resource not accessible by integration` | не хватает прав у `gh` | `gh auth refresh -s repo -s read:org -s admin:org -s workflow` |
