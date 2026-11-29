@@ -210,4 +210,5 @@ gh pr create --base main --head dev --title "Release: <дата>" --fill
 | тимлид не может одобрить свой PR | GitHub запрещает одобрять свой PR | одобряет заместитель из `leads` |
 | `Resource not accessible by integration` | не хватает прав у `gh` | перелогиньтесь, тимлид должен быть админом/owner |
 | `404` при создании команды, добавлении в `memberships` или выдаче доступа команды к репозиторию | вы не видите организацию/репозиторий: неверный slug, вы не участник организации, команда или репозиторий ещё не созданы | `gh api orgs/PeaceMakerzUrfu`, `gh api user/memberships/orgs`, `gh repo view PeaceMakerzUrfu/HakatonProject`, `gh api orgs/PeaceMakerzUrfu/teams` |
+| `gh api user/memberships/orgs` ничего не выводит | у токена нет прав на organization | `gh auth refresh -s repo -s read:org -s admin:org -s workflow` |
 | `protected branch hook declined` при первом пуше `dev` | ruleset включили раньше первого PR | временно `enforcement: disabled`, сделать PR, включить обратно |
