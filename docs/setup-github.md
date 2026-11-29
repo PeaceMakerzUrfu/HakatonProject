@@ -126,7 +126,7 @@ gh pr create --base main --head dev \
   --body "Первый PR: GitHub должен увидеть статус test перед включением ruleset"
 
 gh pr checks --watch                    # дождаться зелёного test
-# после зелёного чека момент merge можно отложить — защита ещё не включена
+gh pr merge --squash               # лучше смержить до включения защиты
 ```
 
 Если GitHub пишет `There are no changes between these branches`, обновите
