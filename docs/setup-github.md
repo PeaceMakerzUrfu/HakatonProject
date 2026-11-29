@@ -107,7 +107,7 @@ gh api -X POST "orgs/$OWNER/teams/leads/memberships/DEPUTY_LOGIN" -F role=member
 добавить `required_reviewers` на команду `leads`, но имейте в виду: автор не
 может одобрить свой PR, поэтому в `leads` должен быть заместитель.
 
-В `.github/CODEOWNERS` для организации укажите команду и замените логины:
+В `.github/CODEOWNERS` это уже выставлено, проверьте перед пушем:
 
 ```text
 * @witmop @PeaceMakerzUrfu/leads
