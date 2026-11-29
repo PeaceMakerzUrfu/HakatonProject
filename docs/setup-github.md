@@ -73,8 +73,7 @@ gh api -X PATCH orgs/PeaceMakerzUrfu \
   -F members_can_create_repositories=false
 
 # Приватный репозиторий, локальный код сразу заливается в main
-gh repo create HakatonProject \
-  --org PeaceMakerzUrfu \
+gh repo create PeaceMakerzUrfu/HakatonProject \
   --private \
   --source=. \
   --remote=origin \
@@ -86,9 +85,17 @@ gh api -X PUT repos/PeaceMakerzUrfu/HakatonProject/collaborators/devs/permission
 git push -u origin dev
 ```
 
-> Если `gh repo create` говорит, что репозиторий уже есть:
-> `git remote add origin git@github.com:PeaceMakerzUrfu/HakatonProject.git` и
-> затем выполните `git push -u origin main`, `git push -u origin dev`.
+> Если `gh repo create` говорит, что репозиторий уже есть (или команда
+> прервалась до создания remote), подключите его вручную:
+>
+> ```bash
+> git remote add origin git@github.com:PeaceMakerzUrfu/HakatonProject.git
+> git push -u origin main
+> git push -u origin dev
+> ```
+>
+> В старых версиях `gh` нет флага `--org`: ORGANIZATION пишется прямо в
+> названии — `PeaceMakerzUrfu/HakatonProject`.
 
 ### Команды и роли
 
