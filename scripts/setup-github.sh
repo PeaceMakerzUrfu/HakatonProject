@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Настройка защиты main через GitHub Rulesets (gh CLI).
+# Работает и с личным репозиторием, и с организацией (OWNER = логин организации).
+# Команды devs/leads создаются отдельно — см. docs/setup-github.md.
 # Использование: OWNER=... REPO=... bash scripts/setup-github.sh
 set -euo pipefail
 

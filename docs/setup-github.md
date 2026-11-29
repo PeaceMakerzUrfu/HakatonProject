@@ -13,9 +13,11 @@
 > Важное ограничение GitHub: автор PR **не может одобрить свой PR**. Поэтому PR,
 > открытые тимлидом, должны одобрять назначенный заместитель (второй code owner)
 > или любой участник с write-доступом при `required_approving_review_count=1`.
-> Также владелец репозитория всегда может изменить сам ruleset — технически
-> запретить это можно только ruleset уровня организации, который редактируют админы
-> организации. Обозначьте это на защите честно.
+> Также owner/администратор может изменить repo-level ruleset. Rulesets уровня
+> организации (которые редактируются только админами организации) доступны на
+> тарифах GitHub Team/Enterprise; на бесплатном плане используйте ruleset из
+> `scripts/setup-github.sh` и держите права `admin` только у себя. На защите
+> скажите об этом честно.
 
 ## 0. Подготовка
 
@@ -30,10 +32,31 @@ gh auth login
 gh auth status
 ```
 
+### Организация (рекомендуется)
+
+Для команды из 6 человек лучше создать организацию:
+
+```text
+https://github.com/organizations/new
+```
+
+Плюсы: команды и роли вместо 5 отдельных коллабораторов, общий доступ к секретам,
+Audit log, чистая transferred-история после хакатона, `@ORG/leads` в CODEOWNERS.
+
+Минусы: 10 минут на настройку и то, что owner всё равно может менять правила
+репозитория на бесплатном тарифе (см. ограничение выше).
+
+Создайте организацию через UI, затем:
+
+```bash
+gh api -X PATCH "orgs/$OWNER" -F default_repository_permission=read \
+  -F members_can_create_repositories=false
+```
+
 Замените плейсхолдеры под себя:
 
 ```bash
-export OWNER="<ваш логин или организация>"
+export OWNER="<логин организации>"
 export REPO="digital-ruble-contract-ai"
 ```
 
@@ -44,8 +67,12 @@ export REPO="digital-ruble-contract-ai"
 
 ```bash
 cd ~/digital-ruble-contract-ai
-gh repo create "$OWNER/$REPO" --private --source=. --remote=origin --push
-# для организации: gh repo create "$OWNER/$REPO" --private --org "$OWNER" --source=. --remote=origin --push
+
+# Организация (рекомендуется):
+gh repo create "$OWNER/$REPO" --private --org "$OWNER" --source=. --remote=origin --push
+
+# Личный репозиторий, если организация ещё не создана:
+# gh repo create "$OWNER/$REPO" --private --source=. --remote=origin --push
 ```
 
 Если репозиторий создан вручную на GitHub:
@@ -71,15 +98,29 @@ gh api -X PUT "repos/$OWNER/$REPO/collaborators/LOGIN_2" -f permission=push
 # ... 5 участников
 ```
 
-Организация — лучше команда `devs` с write-доступом и команда `leads` с тимлидом:
-Settings → Teams → `devs` (write), `leads` (admin/maintain). Тогда в ruleset можно
-добавить правило `required_reviewers` на команду `leads`.
+Организация — создайте две команды и добавьте людей:
 
-В `.github/CODEOWNERS` замените `@witmop` на свой логин и при необходимости
-добавьте заместителя:
+```bash
+gh api -X POST "orgs/$OWNER/teams" -f name=devs -f description="Команда разработки" -f privacy=closed
+gh api -X POST "orgs/$OWNER/teams" -f name=leads -f description="Тимлид и заместитель" -f privacy=closed
+
+gh api -X PUT "orgs/$OWNER/teams/devs/repos/$OWNER/$REPO" -F permission=push
+gh api -X PUT "orgs/$OWNER/teams/leads/repos/$OWNER/$REPO" -F permission=maintain
+
+gh api -X POST "orgs/$OWNER/teams/devs/memberships/LOGIN_1" -F role=member
+gh api -X POST "orgs/$OWNER/teams/devs/memberships/LOGIN_2" -F role=member
+gh api -X POST "orgs/$OWNER/teams/leads/memberships/witmop" -F role=member
+gh api -X POST "orgs/$OWNER/teams/leads/memberships/DEPUTY_LOGIN" -F role=member
+```
+
+`devs` — write, `leads` — maintain/admin. В ruleset можно дополнительно
+добавить `required_reviewers` на команду `leads`, но имейте в виду: автор не
+может одобрить свой PR, поэтому в `leads` должен быть заместитель.
+
+В `.github/CODEOWNERS` для организации укажите команду и замените логины:
 
 ```text
-* @witmop @deputy_login
+* @witmop @ORG/leads
 ```
 
 ## 3. Важный порядок: сначала CI, потом защита

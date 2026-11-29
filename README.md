@@ -71,7 +71,8 @@ make check-dsl FILE=examples/delivery.dsl
 ## Правила работы с репозиторием
 
 **Прямой push в `main` запрещён.** Только PR, зелёный CI и одобрение тимлида
-(CODEOWNERS). Настройка — в [docs/setup-github.md](docs/setup-github.md),
+(CODEOWNERS). Для команды рекомендуется GitHub Organization с командами `devs`
+и `leads`. Настройка — в [docs/setup-github.md](docs/setup-github.md),
 ежедневный Process — в [docs/dev-process.md](docs/dev-process.md).
 
 ## Документы
