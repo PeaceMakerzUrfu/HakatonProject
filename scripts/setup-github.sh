@@ -5,8 +5,8 @@
 #   dev  → PR + зелёный CI (одобрение тимлида НЕ нужно)
 #   feature/*, fix/*, exp/*, docs/* → свободный push каждым участником
 #
-# Uses classic branch protection: repo-level rulesets require GitHub Pro or
-# a public repository, so they cannot be used for a free private repo.
+# Requires a public repository or a paid GitHub plan (Pro/Team/Enterprise):
+# both rulesets and classic branch protection are unavailable on free private repos.
 #
 # Запуск: bash scripts/setup-github.sh  (значения по умолчанию уже заданы)
 set -euo pipefail
@@ -21,6 +21,13 @@ if ! command -v gh >/dev/null 2>&1; then
 fi
 if ! gh auth status >/dev/null 2>&1; then
   echo "Сначала: gh auth login" >&2
+  exit 1
+fi
+
+probe="$(gh api "repos/$OWNER/$REPO/branches/main/protection" 2>&1 || true)"
+if grep -q "Upgrade to GitHub Pro" <<<"$probe"; then
+  echo "ОШИБКА: GitHub не разрешает защиту веток в бесплатном приватном репозитории." >&2
+  echo "Нужно одно из: сделать репозиторий публичным или подключить GitHub Pro/Team." >&2
   exit 1
 fi
 
