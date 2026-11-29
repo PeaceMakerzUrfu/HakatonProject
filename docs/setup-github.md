@@ -116,7 +116,9 @@ gh api -X PUT orgs/PeaceMakerzUrfu/teams/devs/memberships/USER_LOGIN -F role=mem
 
 ## 1. Первый PR: «познакомить» GitHub со статусом `test`
 
-Пока сделайте **тестовый PR из `dev` в `main`** (без защиты):
+В локальном каркасе `dev` уже содержит бутстреп-коммит
+`ci: initialize required status check`, поэтому PR будет непустым. Пока
+сделайте **тестовый PR из `dev` в `main`** (без защиты):
 
 ```bash
 gh pr create --base main --head dev \
@@ -125,6 +127,15 @@ gh pr create --base main --head dev \
 
 gh pr checks --watch                    # дождаться зелёного test
 # после зелёного чека момент merge можно отложить — защита ещё не включена
+```
+
+Если GitHub пишет `There are no changes between these branches`, обновите
+`dev` и добавьте новый бутстреп-коммит:
+
+```bash
+git switch dev && git merge --ff-only main
+git commit --allow-empty -m "ci: initialize required status check"
+git push -u origin dev
 ```
 
 ## 2. Включить защиту
