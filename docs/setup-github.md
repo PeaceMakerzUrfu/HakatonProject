@@ -7,29 +7,34 @@
 
 | Ветка / ресурс | Кто может менять напрямую | Как попадают изменения |
 |---|---|---|
-| `feature/*`, `fix/*`, `exp/*`, `docs/*` |любой участник с write-доступом|свободный push в свою ветку|
-| `dev` |никто (кроме админа ruleset)|только PR + зелёный CI `test`|
-| `main` |никто (кроме админа ruleset)|только PR + зелёный CI `test` + одобрение `@PeaceMakerzUrfu/leads`|
+| `feature/*`, `fix/*`, `exp/*`, `docs/*` |любой участник с доступом `write`|свободный push в свою ветку|
+| `dev` |никто, включая админа|только PR + зелёный CI `test`|
+| `main` |никто, включая админа|только PR + зелёный CI `test` + одобрение `@PeaceMakerzUrfu/leads`|
 
 Это достигается тремя слоями:
 
 1. Организация: `default_repository_permission=write` — каждый участник организации
-   может пушить в **незащищённые** ветки репозитория (свои рабочие ветки).
-2. Два Ruleset уровня репозитория: `main` и `dev`. Прямые push в них GitHub
-   отклоняет ошибкой `GH006`; workaround'ов через API для обычного участника нет.
+   может пушить в **незащищённые** ветки репозитория.
+2. Классическая защита веток `main` и `dev` через `branches/<branch>/protection`.
+   Прямые push отклоняются GitHub (`GH006`); включено `enforce_admins: true`.
 3. `.github/CODEOWNERS`: `* @witmop @PeaceMakerzUrfu/leads` — для любого файла
    требуется одобрение тимлида/заместителя при PR в `main`.
 
-> **Честно об ограничениях GitHub.**
+> **Почему не Rulesets.** Repository rulesets на приватном репозитории доступны
+> только на GitHub Pro/Team/Enterprise или для публичных репозиториев. Попытка
+> дать `GET /repos/.../rulesets` на бесплатном приватном репозитории заканчивается
+> `403 Upgrade to GitHub Pro or make this repository public`. Поэтому скрипт
+> использует классическую защиту веток — она работает на бесплатном тарифе.
+
+> **Ограничения GitHub, о которых честно скажите на защите.**
 > - Автор PR **не может одобрить свой PR**. Поэтому в команде `leads` должен быть
->   заместитель: он будет одобрять PR, которые открывает тимлид. Для чужих PR
->   одобрения тимлида достаточно.
-> - Owner/администратор организации может изменить repo-level ruleset. Rulesets
->   уровня организации (редактируются только админами) доступны на тарифах
->   GitHub Team/Enterprise; на бесплатном плане держите права `admin` только у
->   себя, остальным — `write`.
-> - Ruleset со статус-чеком можно включить только после того, как статус `test`
->   хотя бы раз появился на коммите. Поэтому сначала делается тестовый PR.
+>   заместитель: он одобряет PR, которые открывает тимлид.
+> - `enforce_admins: true` запрещает админу **push напрямую**, но админ всё равно
+>   может изменить саму настройку защиты через API/UI. Держите `admin` только у
+>   тимлида, остальным — `write`/`maintain`.
+> - Required check должен хотя бы раз появиться на коммите. В каркасе CI уже
+>   успешно отработал на `main` и `dev`, но если вы создаёте репозиторий заново —
+>   сделайте тестовый PR.
 
 ## 0. Подготовка (один раз)
 
@@ -59,7 +64,13 @@ sudo apt install gh
 
 ```bash
 gh auth login                       # GitHub.com → HTTPS → браузер
-gh auth status
+gh auth status                      # должен быть witmop и scopes repo, admin:org
+```
+
+Если `gh auth status` показывает не `witmop` или organization не видна:
+
+```bash
+gh auth refresh -s repo -s read:org -s admin:org -s workflow
 ```
 
 ### Создание репозитория
@@ -67,12 +78,12 @@ gh auth status
 ```bash
 cd /path/to/HakatonProject
 
-# Организация: у всех участников write-доступ к не защищённым веткам
+# Организация: у всех участников write-доступ к незащищённым веткам
 gh api -X PATCH orgs/PeaceMakerzUrfu \
   -F default_repository_permission=write \
   -F members_can_create_repositories=false
 
-# Приватный репозиторий, локальный код сразу заливается в main
+# В старых версиях gh нет флага --org: ORGANIZATION пишется в названии
 gh repo create PeaceMakerzUrfu/HakatonProject \
   --private \
   --source=. \
@@ -83,22 +94,18 @@ gh repo create PeaceMakerzUrfu/HakatonProject \
 git push -u origin dev
 ```
 
-> Если `gh repo create` говорит, что репозиторий уже есть (или команда
-> прервалась до создания remote), подключите его вручную:
->
-> ```bash
-> git remote add origin git@github.com:PeaceMakerzUrfu/HakatonProject.git
-> git push -u origin main
-> git push -u origin dev
-> ```
->
-> В старых версиях `gh` нет флага `--org`: ORGANIZATION пишется прямо в
-> названии — `PeaceMakerzUrfu/HakatonProject`.
+Если репозиторий уже есть или команда прервалась до создания remote:
+
+```bash
+git remote add origin git@github.com:PeaceMakerzUrfu/HakatonProject.git
+git push -u origin main
+git push -u origin dev
+```
 
 ### Команды и роли
 
 ```bash
-# Участники: write (работа в feature/*, PR в dev)
+# Участники: push (работа в feature/*, PR в dev)
 gh api -X POST orgs/PeaceMakerzUrfu/teams -f name=devs \
   -f description='Участники хакатона: работа в своих ветках' -f privacy=closed
 gh api -X PUT orgs/PeaceMakerzUrfu/teams/devs/repos/PeaceMakerzUrfu/HakatonProject \
@@ -109,11 +116,26 @@ gh api -X POST orgs/PeaceMakerzUrfu/teams -f name=leads \
   -f description='Тимлид и заместитель: одобрение PR в main' -f privacy=closed
 gh api -X PUT orgs/PeaceMakerzUrfu/teams/leads/repos/PeaceMakerzUrfu/HakatonProject \
   -F permission=maintain
-gh api -X PUT orgs/PeaceMakerzUrfu/teams/leads/memberships/witmop   -F role=maintainer
+
+gh api -X PUT orgs/PeaceMakerzUrfu/teams/leads/memberships/witmop -F role=maintainer
 gh api -X PUT orgs/PeaceMakerzUrfu/teams/leads/memberships/DEPUTY_LOGIN -F role=maintainer
 
 # Добавить всех участников в devs (повторить для каждого логина)
 gh api -X PUT orgs/PeaceMakerzUrfu/teams/devs/memberships/USER_LOGIN -F role=member
+```
+
+> Для team API правильное значение — `permission=push`, а не `write`.
+> `write` используется только для `default_repository_permission` и для
+> collaborator API.
+
+Проверка:
+
+```bash
+gh api repos/PeaceMakerzUrfu/HakatonProject/teams \
+  --jq '.[] | .name + " " + .permission'
+# ожидаемый вывод:
+# leads maintain
+# devs push
 ```
 
 `CODEOWNERS` в репозитории уже указывает на `@witmop` и
@@ -128,9 +150,9 @@ gh api -X PUT orgs/PeaceMakerzUrfu/teams/devs/memberships/USER_LOGIN -F role=mem
 ```bash
 gh pr create --base main --head dev \
   --title "ci: initialize required status check" \
-  --body "Первый PR: GitHub должен увидеть статус test перед включением ruleset"
+  --body "Первый PR: GitHub должен увидеть статус test перед включением защиты"
 
-gh pr checks --watch                    # дождаться зелёного test
+gh pr checks --watch
 gh pr merge --squash               # лучше смержить до включения защиты
 ```
 
@@ -149,7 +171,8 @@ git push -u origin dev
 bash scripts/setup-github.sh
 ```
 
-Скрипт идемпотентен: создаст или обновит два ruleset и выведет итоговые правила.
+Скрипт идемпотентен: создаст или обновит защиту `main` и `dev` и выведет
+итоговые настройки.
 
 ## 3. Проверка (обязательно проделать до хакатона)
 
@@ -160,7 +183,7 @@ bash scripts/setup-github.sh
    git commit -am "test: проверка прав" && git push -u origin feature/check-rights
    ```
    Push должен пройти. Затем `gh pr create --base dev` → CI зелёный → любой
-   участник с write-доступом мержит PR в `dev`.
+   участник с доступом `push` мержит PR в `dev`.
 
 2. **Прямой push в `dev`** должен быть отклонён:
    ```bash
@@ -176,7 +199,7 @@ bash scripts/setup-github.sh
 4. **PR в `main` без одобрения** не даёт кнопку Merge; после одобрения
    `@PeaceMakerzUrfu/leads` и зелёного `test` — даёт. Проверьте на тестовом PR.
 
-5. Push в `main` от имени тимлида тоже блокируется ruleset; одобряет заместитель.
+5. Push в `main` от имени тимлида тоже блокируется; одобряет заместитель.
 
 ## 4. Ежедневная работа
 
@@ -202,11 +225,10 @@ gh pr create --base main --head dev --title "Release: <дата>" --fill
 | Симптом | Причина | Лечение |
 |---|---|---|
 | `GH006: Protected branch update failed` | прямой push в `main`/`dev` | это нормально: пушьте в `feature/*` и открывайте PR |
-| `required status check "test" is not yet known` | статус ещё не appeared на коммите | сделайте тестовый PR, дождитесь `gh pr checks --watch` |
+| `required status check "test" is not yet known` | статус ещё не запускался на коммите | сделайте тестовый PR, дождитесь `gh pr checks --watch` |
 | PR в `main` не мержится | нет одобрения CODEOWNER или не зелёный CI | попросите `@PeaceMakerzUrfu/leads` одобрить, дождитесь `test` |
-| «-Allow speculative» в ruleset | GitHub не сохранил `strict_required_status_checks_policy` | скрипт уже выставляет `strict: true`; проверьте `gh api repos/.../rulesets` |
 | тимлид не может одобрить свой PR | GitHub запрещает одобрять свой PR | одобряет заместитель из `leads` |
-| `Resource not accessible by integration` | не хватает прав у `gh` | перелогиньтесь, тимлид должен быть админом/owner |
-| `404` при создании команды, добавлении в `memberships` или выдаче доступа команды к репозиторию | вы не видите организацию/репозиторий: неверный slug, вы не участник организации, команда или репозиторий ещё не созданы | `gh api orgs/PeaceMakerzUrfu`, `gh api user/memberships/orgs`, `gh repo view PeaceMakerzUrfu/HakatonProject`, `gh api orgs/PeaceMakerzUrfu/teams` |
-| `gh api user/memberships/orgs` ничего не выводит | у токена нет прав на organization | `gh auth refresh -s repo -s read:org -s admin:org -s workflow` |
-| `protected branch hook declined` при первом пуше `dev` | ruleset включили раньше первого PR | временно `enforcement: disabled`, сделать PR, включить обратно |
+| `404` при добавлении в `teams/leads/memberships/...` | команда `leads` не создана или пользователь не участник организации | создайте команду и/или пригласите пользователя в organization |
+| `422 Validation Failed` на доступе команды | использовали `permission=write` | для team API нужно `permission=push` |
+| `Upgrade to GitHub Pro or make this repository public` | вызван API rulesets | используйте `scripts/setup-github.sh` (классическая защита) |
+| `Resource not accessible by integration` | не хватает прав у `gh` | `gh auth refresh -s repo -s read:org -s admin:org -s workflow` |

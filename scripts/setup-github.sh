@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
-# Настройка защиты веток PeaceMakerzUrfu/HakatonProject через GitHub Rulesets (gh CLI).
+# Настройка доступа и защиты веток PeaceMakerzUrfu/HakatonProject через gh CLI.
 #
-#   main → только PR + зелёный CI + одобрение CODEOWNERS (@PeaceMakerzUrfu/leads)
-#   dev  → только PR + зелёный CI (одобрение тимлида НЕ нужно)
-#   feature/*, fix/*, exp/*, docs/* → freely pushable каждым участником
+#   main → PR + зелёный CI + одобрение CODEOWNERS (@PeaceMakerzUrfu/leads)
+#   dev  → PR + зелёный CI (одобрение тимлида НЕ нужно)
+#   feature/*, fix/*, exp/*, docs/* → свободный push каждым участником
+#
+# Uses classic branch protection: repo-level rulesets require GitHub Pro or
+# a public repository, so they cannot be used for a free private repo.
 #
 # Запуск: bash scripts/setup-github.sh  (значения по умолчанию уже заданы)
 set -euo pipefail
@@ -11,8 +14,6 @@ set -euo pipefail
 OWNER="${OWNER:-PeaceMakerzUrfu}"
 REPO="${REPO:-HakatonProject}"
 CHECK_NAME="${CHECK_NAME:-test}"
-MAIN_RULESET="${MAIN_RULESET:-main: only via approved PR}"
-DEV_RULESET="${DEV_RULESET:-dev: PR + CI only}"
 
 if ! command -v gh >/dev/null 2>&1; then
   echo "Нужно установить gh: https://github.com/cli/cli#installation" >&2
@@ -23,13 +24,13 @@ if ! gh auth status >/dev/null 2>&1; then
   exit 1
 fi
 
-echo "==> Организация: все участники могут писать в свои ветки"
+echo "==> Организация: все участники могут писать в незащищённые ветки"
 gh api -X PATCH "orgs/$OWNER" \
   -F default_repository_permission=write \
   -F members_can_create_repositories=false \
-  --jq '.login + " (default_repository_permission=write)"' || true
+  --jq '.login + " (default_repository_permission=write)"'
 
-echo "==> Репозиторий: main по умолчанию, squash-only"
+echo "==> Репозиторий: main по умолчанию, squash/rebase"
 gh api -X PATCH "repos/$OWNER/$REPO" \
   -f default_branch=main \
   -F allow_squash_merge=true \
@@ -55,109 +56,72 @@ docs|0075ca|Документация
 good first issue|7057ff|Новичку в команде
 LABELS
 
-apply_ruleset() {
-  local name="$1"
-  local include="$2"
-  local body="$3"
-  local existing_id method endpoint
+protect_branch() {
+  local branch="$1"
+  local require_code_owner="$2"
+  local approvals="$3"
+  local label="$4"
+  local body
 
-  existing_id="$(gh api "repos/$OWNER/$REPO/rulesets" \
-    --jq ".[] | select(.name == \"$name\") | .id" | head -n 1)"
+  body="$(cat <<JSON
+{
+  "required_status_checks": {
+    "strict": true,
+    "contexts": ["$CHECK_NAME"]
+  },
+  "enforce_admins": true,
+  "required_pull_request_reviews": {
+    "dismiss_stale_reviews": true,
+    "require_code_owner_review": $require_code_owner,
+    "require_last_push_approval": $require_code_owner,
+    "required_approving_review_count": $approvals
+  },
+  "restrictions": null,
+  "allow_force_pushes": false,
+  "allow_deletions": false,
+  "required_conversation_resolution": true,
+  "required_linear_history": true
+}
+JSON
+)"
 
-  if [[ -n "$existing_id" ]]; then
-    method="PUT"
-    endpoint="repos/$OWNER/$REPO/rulesets/$existing_id"
-    echo "Обновляю ruleset '$name' (id=$existing_id)"
-  else
-    method="POST"
-    endpoint="repos/$OWNER/$REPO/rulesets"
-    echo "Создаю ruleset '$name'"
+  echo "==> Защита '$branch': $label"
+  if printf '%s\n' "$body" | gh api -X PUT \
+    "repos/$OWNER/$REPO/branches/$branch/protection" --input - >/dev/null; then
+    return 0
   fi
 
-  printf '%s\n' "$body" | gh api --method "$method" "$endpoint" --input - >/dev/null
-}
-
-echo "==> Ruleset для main"
-main_body="$(cat <<JSON
+  echo "  Повторяю без опциональных полей (старый GitHub API)" >&2
+  body="$(cat <<JSON
 {
-  "name": "$MAIN_RULESET",
-  "target": "branch",
-  "enforcement": "active",
-  "bypass_actors": [],
-  "conditions": {
-    "ref_name": { "include": ["refs/heads/main"], "exclude": [] }
+  "required_status_checks": {
+    "strict": true,
+    "contexts": ["$CHECK_NAME"]
   },
-  "rules": [
-    { "type": "deletion" },
-    { "type": "non_fast_forward" },
-    { "type": "required_linear_history" },
-    {
-      "type": "pull_request",
-      "parameters": {
-        "allowed_merge_methods": ["squash", "rebase"],
-        "dismiss_stale_reviews_on_push": true,
-        "require_code_owner_review": true,
-        "require_last_push_approval": true,
-        "required_approving_review_count": 1,
-        "required_review_thread_resolution": true
-      }
-    },
-    {
-      "type": "required_status_checks",
-      "parameters": {
-        "strict_required_status_checks_policy": true,
-        "do_not_enforce_on_create": false,
-        "required_status_checks": [{ "context": "$CHECK_NAME" }]
-      }
-    }
-  ]
+  "enforce_admins": true,
+  "required_pull_request_reviews": {
+    "dismiss_stale_reviews": true,
+    "require_code_owner_review": $require_code_owner,
+    "required_approving_review_count": $approvals
+  },
+  "restrictions": null
 }
 JSON
 )"
-apply_ruleset "$MAIN_RULESET" "refs/heads/main" "$main_body"
-
-echo "==> Ruleset для dev (PR + CI, без одобрения тимлида)"
-dev_body="$(cat <<JSON
-{
-  "name": "$DEV_RULESET",
-  "target": "branch",
-  "enforcement": "active",
-  "bypass_actors": [],
-  "conditions": {
-    "ref_name": { "include": ["refs/heads/dev"], "exclude": [] }
-  },
-  "rules": [
-    { "type": "deletion" },
-    { "type": "non_fast_forward" },
-    { "type": "required_linear_history" },
-    {
-      "type": "pull_request",
-      "parameters": {
-        "allowed_merge_methods": ["squash", "rebase"],
-        "dismiss_stale_reviews_on_push": true,
-        "require_code_owner_review": false,
-        "require_last_push_approval": false,
-        "required_approving_review_count": 0,
-        "required_review_thread_resolution": true
-      }
-    },
-    {
-      "type": "required_status_checks",
-      "parameters": {
-        "strict_required_status_checks_policy": true,
-        "do_not_enforce_on_create": false,
-        "required_status_checks": [{ "context": "$CHECK_NAME" }]
-      }
-    }
-  ]
+  printf '%s\n' "$body" | gh api -X PUT \
+    "repos/$OWNER/$REPO/branches/$branch/protection" --input - >/dev/null
 }
-JSON
-)"
-apply_ruleset "$DEV_RULESET" "refs/heads/dev" "$dev_body"
+
+protect_branch "dev"  false 0 "PR + CI $CHECK_NAME"
+protect_branch "main" true  1 "PR + CI $CHECK_NAME + CODEOWNERS"
 
 echo "==> Итоговые правила"
-echo "--- main"; gh api "repos/$OWNER/$REPO/rules/branches/main" --jq '.[].type' || true
-echo "--- dev";  gh api "repos/$OWNER/$REPO/rules/branches/dev"  --jq '.[].type' || true
+echo "--- main"
+gh api "repos/$OWNER/$REPO/branches/main/protection" \
+  --jq '"statuses=" + (.required_status_checks.contexts|join(",")) + " reviews=" + (.required_pull_request_reviews.required_approving_review_count|tostring) + " codeowner=" + (.required_pull_request_reviews.require_code_owner_review|tostring) + " admins=" + (.enforce_admins.enabled|tostring)'
+echo "--- dev"
+gh api "repos/$OWNER/$REPO/branches/dev/protection" \
+  --jq '"statuses=" + (.required_status_checks.contexts|join(",")) + " reviews=" + (.required_pull_request_reviews.required_approving_review_count|tostring) + " codeowner=" + (.required_pull_request_reviews.require_code_owner_review|tostring) + " admins=" + (.enforce_admins.enabled|tostring)'
 
 echo
 echo "Готово:"
