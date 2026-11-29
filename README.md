@@ -73,14 +73,17 @@ make check-dsl FILE=examples/delivery.dsl
 
 ## Правила работы с репозиторием
 
-**Прямой push в `main` запрещён.** Только PR, зелёный CI и одобрение тимлида
-(CODEOWNERS). Репозиторий: `PeaceMakerzUrfu/HakatonProject`, команды `devs`
-и `leads`. Настройка — в [docs/setup-github.md](docs/setup-github.md),
-ежедневный Process — в [docs/dev-process.md](docs/dev-process.md).
+Все участники имеют write-доступ и работают **в своих ветках** `feature/*`,
+`fix/*`, `exp/*`, `docs/*`; прямой push в `dev` и `main` запрещён правилами
+GitHub. Поток изменений: `feature/* → dev` — PR + зелёный CI `test`;
+`dev → main` — PR + зелёный CI + одобрение тимлида (`@PeaceMakerzUrfu/leads`,
+CODEOWNERS). Репозиторий: `PeaceMakerzUrfu/HakatonProject`, команды `devs` и
+`leads`. Настройка — в [docs/setup-github.md](docs/setup-github.md),
+ежедневный процесс — в [docs/dev-process.md](docs/dev-process.md).
 
 ## Документы
 
-- [Настройка GitHub и защита `main`](docs/setup-github.md)
+- [Настройка GitHub, ветки и защита `main`](docs/setup-github.md)
 - [Архитектура и контракты агентов](docs/architecture.md)
 - [Спецификация DSL](docs/dsl-spec.md)
 - [Процесс разработки и роли](docs/dev-process.md)

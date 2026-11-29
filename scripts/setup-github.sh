@@ -1,14 +1,18 @@
 #!/usr/bin/env bash
-# Настройка защиты main через GitHub Rulesets (gh CLI).
-# Организация: PeaceMakerzUrfu, репозиторий: HakatonProject.
-# Команды devs/leads создаются отдельно — см. docs/setup-github.md.
-# Использование: bash scripts/setup-github.sh  (значения по умолчанию уже заданы)
+# Настройка защиты веток PeaceMakerzUrfu/HakatonProject через GitHub Rulesets (gh CLI).
+#
+#   main → только PR + зелёный CI + одобрение CODEOWNERS (@PeaceMakerzUrfu/leads)
+#   dev  → только PR + зелёный CI (одобрение тимлида НЕ нужно)
+#   feature/*, fix/*, exp/*, docs/* → freely pushable каждым участником
+#
+# Запуск: bash scripts/setup-github.sh  (значения по умолчанию уже заданы)
 set -euo pipefail
 
 OWNER="${OWNER:-PeaceMakerzUrfu}"
 REPO="${REPO:-HakatonProject}"
 CHECK_NAME="${CHECK_NAME:-test}"
-RULESET_NAME="${RULESET_NAME:-main: only via approved PR}"
+MAIN_RULESET="${MAIN_RULESET:-main: only via approved PR}"
+DEV_RULESET="${DEV_RULESET:-dev: PR + CI only}"
 
 if ! command -v gh >/dev/null 2>&1; then
   echo "Нужно установить gh: https://github.com/cli/cli#installation" >&2
@@ -19,7 +23,13 @@ if ! gh auth status >/dev/null 2>&1; then
   exit 1
 fi
 
-echo "==> Repo settings: default branch main, squash-only"
+echo "==> Организация: все участники могут писать в свои ветки"
+gh api -X PATCH "orgs/$OWNER" \
+  -F default_repository_permission=write \
+  -F members_can_create_repositories=false \
+  --jq '.login + " (default_repository_permission=write)"' || true
+
+echo "==> Репозиторий: main по умолчанию, squash-only"
 gh api -X PATCH "repos/$OWNER/$REPO" \
   -f default_branch=main \
   -F allow_squash_merge=true \
@@ -45,31 +55,37 @@ docs|0075ca|Документация
 good first issue|7057ff|Новичку в команде
 LABELS
 
-echo "==> Ruleset"
-existing_id="$(gh api "repos/$OWNER/$REPO/rulesets" \
-  --jq ".[] | select(.name == \"$RULESET_NAME\") | .id" | head -n 1)"
+apply_ruleset() {
+  local name="$1"
+  local include="$2"
+  local body="$3"
+  local existing_id method endpoint
 
-if [[ -n "$existing_id" ]]; then
-  method="PUT"
-  endpoint="repos/$OWNER/$REPO/rulesets/$existing_id"
-  echo "Обновляю существующий ruleset id=$existing_id"
-else
-  method="POST"
-  endpoint="repos/$OWNER/$REPO/rulesets"
-  echo "Создаю новый ruleset"
-fi
+  existing_id="$(gh api "repos/$OWNER/$REPO/rulesets" \
+    --jq ".[] | select(.name == \"$name\") | .id" | head -n 1)"
 
-gh api --method "$method" "$endpoint" --input - <<JSON
+  if [[ -n "$existing_id" ]]; then
+    method="PUT"
+    endpoint="repos/$OWNER/$REPO/rulesets/$existing_id"
+    echo "Обновляю ruleset '$name' (id=$existing_id)"
+  else
+    method="POST"
+    endpoint="repos/$OWNER/$REPO/rulesets"
+    echo "Создаю ruleset '$name'"
+  fi
+
+  printf '%s\n' "$body" | gh api --method "$method" "$endpoint" --input - >/dev/null
+}
+
+echo "==> Ruleset для main"
+main_body="$(cat <<JSON
 {
-  "name": "$RULESET_NAME",
+  "name": "$MAIN_RULESET",
   "target": "branch",
   "enforcement": "active",
   "bypass_actors": [],
   "conditions": {
-    "ref_name": {
-      "include": ["~DEFAULT_BRANCH"],
-      "exclude": []
-    }
+    "ref_name": { "include": ["refs/heads/main"], "exclude": [] }
   },
   "rules": [
     { "type": "deletion" },
@@ -97,9 +113,55 @@ gh api --method "$method" "$endpoint" --input - <<JSON
   ]
 }
 JSON
+)"
+apply_ruleset "$MAIN_RULESET" "refs/heads/main" "$main_body"
 
-echo "==> Итоговые правила для main"
-gh api "repos/$OWNER/$REPO/rules/branches/main" --jq '.[].type' || true
+echo "==> Ruleset для dev (PR + CI, без одобрения тимлида)"
+dev_body="$(cat <<JSON
+{
+  "name": "$DEV_RULESET",
+  "target": "branch",
+  "enforcement": "active",
+  "bypass_actors": [],
+  "conditions": {
+    "ref_name": { "include": ["refs/heads/dev"], "exclude": [] }
+  },
+  "rules": [
+    { "type": "deletion" },
+    { "type": "non_fast_forward" },
+    { "type": "required_linear_history" },
+    {
+      "type": "pull_request",
+      "parameters": {
+        "allowed_merge_methods": ["squash", "rebase"],
+        "dismiss_stale_reviews_on_push": true,
+        "require_code_owner_review": false,
+        "require_last_push_approval": false,
+        "required_approving_review_count": 0,
+        "required_review_thread_resolution": true
+      }
+    },
+    {
+      "type": "required_status_checks",
+      "parameters": {
+        "strict_required_status_checks_policy": true,
+        "do_not_enforce_on_create": false,
+        "required_status_checks": [{ "context": "$CHECK_NAME" }]
+      }
+    }
+  ]
+}
+JSON
+)"
+apply_ruleset "$DEV_RULESET" "refs/heads/dev" "$dev_body"
+
+echo "==> Итоговые правила"
+echo "--- main"; gh api "repos/$OWNER/$REPO/rules/branches/main" --jq '.[].type' || true
+echo "--- dev";  gh api "repos/$OWNER/$REPO/rules/branches/dev"  --jq '.[].type' || true
+
 echo
-echo "Готово. Теперь прямой push в main должен отклоняться с GH006."
-echo "Если статус $CHECK_NAME не появляется — сначала откройте тестовый PR (см. docs/setup-github.md)."
+echo "Готово:"
+echo "  • feature/* → можно пушить напрямую"
+echo "  • feature/* → dev: PR + статус $CHECK_NAME"
+echo "  • dev → main: PR + статус $CHECK_NAME + одобрение @PeaceMakerzUrfu/leads"
+echo "Если статус $CHECK_NAME не появляется — сначала откройте тестовый PR (docs/setup-github.md)."
