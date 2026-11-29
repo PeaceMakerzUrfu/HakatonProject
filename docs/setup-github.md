@@ -79,9 +79,7 @@ gh repo create PeaceMakerzUrfu/HakatonProject \
   --remote=origin \
   --push
 
-# Inherit write из организации; вторая ветка для интеграции
-gh api -X PUT repos/PeaceMakerzUrfu/HakatonProject/collaborators/devs/permission \
-  -F permission=write || true
+# Вторая ветка для интеграции
 git push -u origin dev
 ```
 
@@ -104,7 +102,7 @@ git push -u origin dev
 gh api -X POST orgs/PeaceMakerzUrfu/teams -f name=devs \
   -f description='Участники хакатона: работа в своих ветках' -f privacy=closed
 gh api -X PUT orgs/PeaceMakerzUrfu/teams/devs/repos/PeaceMakerzUrfu/HakatonProject \
-  -F permission=write
+  -F permission=push
 
 # Тимлид + заместитель: maintain (одобряют PR в main)
 gh api -X POST orgs/PeaceMakerzUrfu/teams -f name=leads \
