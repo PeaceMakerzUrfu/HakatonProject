@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -117,6 +118,82 @@ class Interviewer(Agent):
         return value
 
     @staticmethod
+    def _extract_deadline_days(text: str) -> int | None:
+        """Извлекает срок в днях из короткого ответа пользователя."""
+
+        normalized = text.lower().replace("ё", "е")
+
+        # Числовые формулировки: «3 дня», «в течение 30 дней».
+        day_match = re.search(
+            r"\b(\d+)\s*(?:(?:календарн|рабоч)\w*\s+)?"
+            r"(?:день|дня|дней|сутки|суток)\b",
+            normalized,
+        )
+        if day_match:
+            return int(day_match.group(1))
+
+        # Числовые формулировки в неделях.
+        week_match = re.search(
+            r"\b(\d+)\s*(?:недел\w*|неделю)\b",
+            normalized,
+        )
+        if week_match:
+            return int(week_match.group(1)) * 7
+
+        word_numbers = {
+            "один": 1,
+            "одна": 1,
+            "одну": 1,
+            "одного": 1,
+            "два": 2,
+            "две": 2,
+            "двух": 2,
+            "три": 3,
+            "трех": 3,
+            "четыре": 4,
+            "четырех": 4,
+            "пять": 5,
+            "пяти": 5,
+            "шесть": 6,
+            "шести": 6,
+            "семь": 7,
+            "семи": 7,
+            "восемь": 8,
+            "восьми": 8,
+            "девять": 9,
+            "девяти": 9,
+            "десять": 10,
+            "десяти": 10,
+        }
+
+        number_pattern = "|".join(
+            sorted(word_numbers, key=len, reverse=True)
+        )
+
+        word_day_match = re.search(
+            rf"\b({number_pattern})\s+"
+            r"(?:день|дня|дней|сутки|суток)\b",
+            normalized,
+        )
+        if word_day_match:
+            return word_numbers[word_day_match.group(1)]
+
+        word_week_match = re.search(
+            rf"\b({number_pattern})\s+недел\w*",
+            normalized,
+        )
+        if word_week_match:
+            return word_numbers[word_week_match.group(1)] * 7
+
+        if re.search(r"\b(?:неделю|недели)\b", normalized):
+            return 7
+
+        if re.search(r"\bполторы\s+недел\w*", normalized):
+            return 11
+
+        return None
+
+    @staticmethod
     def _parse_deal_class(value: Any) -> DealClass | None:
         """Определяет тип сделки без зависимости от регистра."""
 
@@ -160,8 +237,6 @@ class Interviewer(Agent):
             role = item.get("role") or ""
             identifier = item.get("identifier") or ""
 
-            # Сторону без имени пока нельзя записать в Party.
-            # Её сведения остаются в last_response и истории диалога.
             if not isinstance(name, str) or not name.strip():
                 continue
 
@@ -179,8 +254,6 @@ class Interviewer(Agent):
                 )
             )
 
-        # Если модель вернула только неполные записи, не теряем
-        # стороны, которые уже были собраны в предыдущих ответах.
         if not parties and previous:
             return previous
 
@@ -232,7 +305,11 @@ class Interviewer(Agent):
 
         return clauses
 
-    def _request(self, ctx: PipelineContext) -> dict[str, Any]:
+    def _request(
+        self,
+        ctx: PipelineContext,
+        deadline_hint: int | None = None,
+    ) -> dict[str, Any]:
         prompt = self._build_prompt(ctx)
 
         content = self.client.chat(
@@ -246,6 +323,19 @@ class Interviewer(Agent):
         print("[DEBUG] Конец сырого ответа\n")
 
         response = self._parse_json(content)
+
+        # Если срок удалось однозначно извлечь из ответа пользователя,
+        # используем его вместо значения, которое вернула модель.
+        if deadline_hint is not None:
+            fields = response.get("fields")
+            if fields is None:
+                fields = {}
+
+            if not isinstance(fields, dict):
+                raise GigaChatError("Поле fields должно быть JSON-объектом")
+
+            fields["deadline_days"] = deadline_hint
+            response["fields"] = fields
 
         print("[DEBUG] Извлечённые условия:")
         print(
@@ -281,8 +371,6 @@ class Interviewer(Agent):
         if not isinstance(fields, dict):
             raise GigaChatError("Поле fields должно быть JSON-объектом")
 
-        # Если модель не смогла определить класс в этом ответе,
-        # сохраняем ранее установленный класс.
         raw_class = response.get("deal_class")
         deal_class = self._parse_deal_class(raw_class)
 
@@ -339,8 +427,6 @@ class Interviewer(Agent):
                 deadline_days=deadline,
             )
         elif previous_spec is not None:
-            # Если новый ответ не определил класс, сохраняем
-            # предыдущую структуру сделки и обновляем её поля.
             ctx.spec = DealSpec(
                 case_id=ctx.case_id,
                 raw_text=ctx.raw_text,
@@ -386,8 +472,20 @@ class Interviewer(Agent):
                 "Сначала необходимо выполнить первичный запуск интервьюера"
             )
 
+        current_question = (self.question or "").lower()
+        deadline_hint = None
+
+        # Не пытаемся трактовать любое число в разговоре как срок.
+        # Распознавание включается только при вопросе о сроке сделки.
+        if (
+            "срок" in current_question
+            and ctx.spec is not None
+            and ctx.spec.deadline_days is None
+        ):
+            deadline_hint = self._extract_deadline_days(user_answer)
+
         self.history.append(
             {"role": "user", "content": user_answer}
         )
 
-        self._request(ctx)
+        self._request(ctx, deadline_hint=deadline_hint)
