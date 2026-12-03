@@ -4,14 +4,17 @@
 from __future__ import annotations
 
 import argparse
+import json
+import re
 from pathlib import Path
+from typing import Any
 
 from drc.agents.emulator import Emulator
 from drc.agents.interviewer import Interviewer
 from drc.agents.verifier import Verifier
 from drc.dsl import parse_dsl
 from drc.llm.gigachat import GigaChatError
-from drc.models import Contract, PipelineContext
+from drc.models import Contract, DealSpec, PipelineContext
 
 
 FIELD_QUESTIONS = {
@@ -32,6 +35,76 @@ def missing_required_fields(ctx: PipelineContext) -> list[str]:
         return ["deal_class"]
 
     return ctx.spec.missing_fields()
+
+
+def serialize_deal(spec: DealSpec) -> dict[str, Any]:
+    """Преобразует DealSpec в обычный JSON-совместимый словарь."""
+
+    return {
+        "case_id": spec.case_id,
+        "raw_text": spec.raw_text,
+        "deal_class": spec.deal_class.value,
+        "parties": [
+            {
+                "name": party.name,
+                "role": party.role,
+                "identifier": party.identifier,
+            }
+            for party in spec.parties
+        ],
+        "amount": spec.amount,
+        "currency": spec.currency,
+        "clauses": [
+            {
+                "trigger": clause.trigger,
+                "action": clause.action,
+                "deadline_days": clause.deadline_days,
+            }
+            for clause in spec.clauses
+        ],
+        "deadline_days": spec.deadline_days,
+    }
+
+
+def save_deal_json(spec: DealSpec) -> Path:
+    """Сохраняет сделку в JSON, не перезаписывая существующие файлы."""
+
+    output_dir = Path(__file__).resolve().parents[2] / "output" / "deals"
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    # Убираем символы, которые нельзя безопасно использовать в имени файла.
+    safe_name = re.sub(
+        r"[^A-Za-zА-Яа-яЁё0-9._-]+",
+        "_",
+        spec.case_id,
+    ).strip("._-")
+
+    if not safe_name:
+        safe_name = "deal"
+
+    data = serialize_deal(spec)
+
+    # Режим "x" создаёт новый файл и не позволяет случайно перезаписать старый.
+    counter = 1
+
+    while True:
+        suffix = "" if counter == 1 else f"_{counter}"
+        file_path = output_dir / f"{safe_name}{suffix}.json"
+
+        try:
+            with file_path.open("x", encoding="utf-8") as file:
+                json.dump(
+                    data,
+                    file,
+                    ensure_ascii=False,
+                    indent=2,
+                )
+                file.write("\n")
+
+            return file_path
+
+        except FileExistsError:
+            counter += 1
 
 
 def check_file(path: Path) -> int:
@@ -233,10 +306,9 @@ def interview() -> int:
             ).strip().lower()
 
             if decision in {"д", "да", "y", "yes"}:
+                file_path = save_deal_json(ctx.spec)
                 print("\nСделка подтверждена.")
-                print(
-                    "На следующем этапе добавим сохранение JSON для Composer."
-                )
+                print(f"JSON для Composer сохранён: {file_path}")
                 return 0
 
             if decision in {"н", "нет", "n", "no"}:
