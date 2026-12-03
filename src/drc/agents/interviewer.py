@@ -318,10 +318,6 @@ class Interviewer(Agent):
             max_tokens=2048,
         )
 
-        print("\n[DEBUG] Сырой ответ GigaChat:")
-        print(content)
-        print("[DEBUG] Конец сырого ответа\n")
-
         response = self._parse_json(content)
 
         # Если срок удалось однозначно извлечь из ответа пользователя,
@@ -336,15 +332,6 @@ class Interviewer(Agent):
 
             fields["deadline_days"] = deadline_hint
             response["fields"] = fields
-
-        print("[DEBUG] Извлечённые условия:")
-        print(
-            json.dumps(
-                response.get("fields", {}).get("clauses"),
-                ensure_ascii=False,
-                indent=2,
-            )
-        )
 
         self._update_context(ctx, response)
         self.last_response = response
