@@ -16,10 +16,27 @@ def _finding(code: str, severity: Severity, message: str) -> Finding:
     return Finding(code=code, severity=severity, message=message, source="verifier")
 
 
-def _neighbours(contract: DSLContract, state: str) -> list[str]:
-    targets = [t.target for t in contract.transitions if t.source == state]
-    targets.extend(timeout.target for timeout in contract.timeouts if timeout.source == state)
-    return targets
+def _graph(contract: DSLContract) -> dict[str, list[str]]:
+    graph: dict[str, list[str]] = {state: [] for state in contract.states}
+    terminals = set(contract.terminals)
+    for transition in contract.transitions:
+        if transition.source not in terminals and transition.event != "TIMEOUT":
+            graph[transition.source].append(transition.target)
+    for timeout in contract.timeouts:
+        if timeout.source not in terminals:
+            graph[timeout.source].append(timeout.target)
+    return graph
+
+
+def _reachable(graph: dict[str, list[str]], starts: list[str]) -> set[str]:
+    visited = set(starts)
+    queue = deque(starts)
+    while queue:
+        for target in graph[queue.popleft()]:
+            if target not in visited:
+                visited.add(target)
+                queue.append(target)
+    return visited
 
 
 def check_completeness(contract: DSLContract) -> list[Finding]:
@@ -43,6 +60,14 @@ def check_unambiguity(contract: DSLContract) -> list[Finding]:
     findings: list[Finding] = []
     keys: dict[tuple[str, str, str | None], int] = {}
     for transition in contract.transitions:
+        if transition.event == "TIMEOUT":
+            findings.append(
+                _finding(
+                    "V002_RESERVED_TIMEOUT_EVENT",
+                    Severity.CRITICAL,
+                    f"таймаут из {transition.source} задаётся командой timeout",
+                )
+            )
         keys[transition.key] = keys.get(transition.key, 0) + 1
     for key, count in keys.items():
         if count > 1:
@@ -53,7 +78,7 @@ def check_unambiguity(contract: DSLContract) -> list[Finding]:
                     f"неоднозначный переход {key}: вариантов — {count}",
                 )
             )
-    for state in contract.states:
+    for state in sorted(contract.states):
         timeouts = [timeout for timeout in contract.timeouts if timeout.source == state]
         if len(timeouts) > 1:
             findings.append(
@@ -67,29 +92,29 @@ def check_unambiguity(contract: DSLContract) -> list[Finding]:
 
 
 def check_no_deadlock(contract: DSLContract) -> list[Finding]:
+    graph = _graph(contract)
+    reverse: dict[str, list[str]] = {state: [] for state in graph}
+    for state, targets in graph.items():
+        for target in targets:
+            reverse[target].append(state)
+
+    reachable = _reachable(graph, [contract.initial])
+    can_finish = _reachable(reverse, contract.terminals)
     findings: list[Finding] = []
-    for state in sorted(contract.states - set(contract.terminals)):
-        if not _neighbours(contract, state):
-            findings.append(
-                _finding(
-                    "V003_DEADLOCK_STATE",
-                    Severity.CRITICAL,
-                    f"состояние {state} не имеет выхода — деньги могут зависнуть",
-                )
-            )
+    for state in sorted(graph.keys() - set(contract.terminals)):
+        if not graph[state]:
+            message = f"состояние {state} не имеет выхода"
+        elif state in reachable and state not in can_finish:
+            message = f"из состояния {state} нельзя дойти до финала"
+        else:
+            continue
+        findings.append(_finding("V003_DEADLOCK_STATE", Severity.CRITICAL, message))
     return findings
 
 
 def check_reachability(contract: DSLContract) -> list[Finding]:
     findings: list[Finding] = []
-    visited = {contract.initial}
-    queue = deque([contract.initial])
-    while queue:
-        current = queue.popleft()
-        for nxt in _neighbours(contract, current):
-            if nxt not in visited:
-                visited.add(nxt)
-                queue.append(nxt)
+    visited = _reachable(_graph(contract), [contract.initial])
     for terminal in contract.terminals:
         if terminal not in visited:
             findings.append(
@@ -114,14 +139,7 @@ def check_refund_path(contract: DSLContract) -> list[Finding]:
                 "нет терминального состояния возврата средств",
             )
         ]
-    reachable = {contract.initial}
-    queue = deque([contract.initial])
-    while queue:
-        current = queue.popleft()
-        for nxt in _neighbours(contract, current):
-            if nxt not in reachable:
-                reachable.add(nxt)
-                queue.append(nxt)
+    reachable = _reachable(_graph(contract), [contract.initial])
     if not (reachable & refund_states):
         return [
             _finding(
