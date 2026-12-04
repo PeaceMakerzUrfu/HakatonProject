@@ -1,4 +1,4 @@
-"""Проверки V001–V006. Никакого LLM, только граф переходов."""
+"""Формальные проверки графа контракта и соответствия DealSpec."""
 
 from __future__ import annotations
 
@@ -12,14 +12,39 @@ if TYPE_CHECKING:
     from drc.models import Contract
 
 
+ROLE_ALIASES = {
+    "customer": "buyer",
+    "tenant": "buyer",
+    "provider": "seller",
+    "lessor": "seller",
+}
+
+
 def _finding(code: str, severity: Severity, message: str) -> Finding:
     return Finding(code=code, severity=severity, message=message, source="verifier")
 
 
-def _neighbours(contract: DSLContract, state: str) -> list[str]:
-    targets = [t.target for t in contract.transitions if t.source == state]
-    targets.extend(timeout.target for timeout in contract.timeouts if timeout.source == state)
-    return targets
+def _graph(contract: DSLContract) -> dict[str, list[str]]:
+    graph: dict[str, list[str]] = {state: [] for state in contract.states}
+    terminals = set(contract.terminals)
+    for transition in contract.transitions:
+        if transition.source not in terminals and transition.event != "TIMEOUT":
+            graph[transition.source].append(transition.target)
+    for timeout in contract.timeouts:
+        if timeout.source not in terminals:
+            graph[timeout.source].append(timeout.target)
+    return graph
+
+
+def _reachable(graph: dict[str, list[str]], starts: list[str]) -> set[str]:
+    visited = set(starts)
+    queue = deque(starts)
+    while queue:
+        for target in graph[queue.popleft()]:
+            if target not in visited:
+                visited.add(target)
+                queue.append(target)
+    return visited
 
 
 def check_completeness(contract: DSLContract) -> list[Finding]:
@@ -28,6 +53,8 @@ def check_completeness(contract: DSLContract) -> list[Finding]:
         findings.append(_finding("V001_NO_AMOUNT", Severity.CRITICAL, "сумма не задана"))
     if not contract.parties:
         findings.append(_finding("V001_NO_PARTIES", Severity.CRITICAL, "нет сторон сделки"))
+    if not contract.initial.strip():
+        findings.append(_finding("V001_NO_INITIAL", Severity.CRITICAL, "нет начального состояния"))
     if not contract.terminals:
         findings.append(
             _finding("V001_NO_TERMINAL", Severity.CRITICAL, "нет терминальных состояний")
@@ -43,6 +70,14 @@ def check_unambiguity(contract: DSLContract) -> list[Finding]:
     findings: list[Finding] = []
     keys: dict[tuple[str, str, str | None], int] = {}
     for transition in contract.transitions:
+        if transition.event == "TIMEOUT":
+            findings.append(
+                _finding(
+                    "V002_RESERVED_TIMEOUT_EVENT",
+                    Severity.CRITICAL,
+                    f"таймаут из {transition.source} задаётся командой timeout",
+                )
+            )
         keys[transition.key] = keys.get(transition.key, 0) + 1
     for key, count in keys.items():
         if count > 1:
@@ -53,7 +88,7 @@ def check_unambiguity(contract: DSLContract) -> list[Finding]:
                     f"неоднозначный переход {key}: вариантов — {count}",
                 )
             )
-    for state in contract.states:
+    for state in sorted(contract.states):
         timeouts = [timeout for timeout in contract.timeouts if timeout.source == state]
         if len(timeouts) > 1:
             findings.append(
@@ -67,29 +102,29 @@ def check_unambiguity(contract: DSLContract) -> list[Finding]:
 
 
 def check_no_deadlock(contract: DSLContract) -> list[Finding]:
+    graph = _graph(contract)
+    reverse: dict[str, list[str]] = {state: [] for state in graph}
+    for state, targets in graph.items():
+        for target in targets:
+            reverse[target].append(state)
+
+    reachable = _reachable(graph, [contract.initial])
+    can_finish = _reachable(reverse, contract.terminals)
     findings: list[Finding] = []
-    for state in sorted(contract.states - set(contract.terminals)):
-        if not _neighbours(contract, state):
-            findings.append(
-                _finding(
-                    "V003_DEADLOCK_STATE",
-                    Severity.CRITICAL,
-                    f"состояние {state} не имеет выхода — деньги могут зависнуть",
-                )
-            )
+    for state in sorted(graph.keys() - set(contract.terminals)):
+        if not graph[state]:
+            message = f"состояние {state} не имеет выхода"
+        elif state in reachable and state not in can_finish:
+            message = f"из состояния {state} нельзя дойти до финала"
+        else:
+            continue
+        findings.append(_finding("V003_DEADLOCK_STATE", Severity.CRITICAL, message))
     return findings
 
 
 def check_reachability(contract: DSLContract) -> list[Finding]:
     findings: list[Finding] = []
-    visited = {contract.initial}
-    queue = deque([contract.initial])
-    while queue:
-        current = queue.popleft()
-        for nxt in _neighbours(contract, current):
-            if nxt not in visited:
-                visited.add(nxt)
-                queue.append(nxt)
+    visited = _reachable(_graph(contract), [contract.initial])
     for terminal in contract.terminals:
         if terminal not in visited:
             findings.append(
@@ -114,14 +149,7 @@ def check_refund_path(contract: DSLContract) -> list[Finding]:
                 "нет терминального состояния возврата средств",
             )
         ]
-    reachable = {contract.initial}
-    queue = deque([contract.initial])
-    while queue:
-        current = queue.popleft()
-        for nxt in _neighbours(contract, current):
-            if nxt not in reachable:
-                reachable.add(nxt)
-                queue.append(nxt)
+    reachable = _reachable(_graph(contract), [contract.initial])
     if not (reachable & refund_states):
         return [
             _finding(
@@ -131,6 +159,115 @@ def check_refund_path(contract: DSLContract) -> list[Finding]:
             )
         ]
     return []
+
+
+def _role_key(role: str) -> str:
+    role = role.strip().casefold()
+    return ROLE_ALIASES.get(role, role)
+
+
+def _name_key(name: str) -> str:
+    return " ".join(name.casefold().split())
+
+
+def _check_spec_parties(contract: DSLContract, spec: DealSpec) -> list[Finding]:
+    if not spec.parties:
+        declared_roles = {_role_key(party.role) for party in contract.parties}
+        if {"buyer", "seller"} <= declared_roles:
+            return []
+        return [
+            _finding("V006_ROLE_MISMATCH", Severity.WARNING, "в DSL нет явных ролей buyer/seller")
+        ]
+
+    findings: list[Finding] = []
+    unmatched = list(contract.parties)
+    expected_roles = {_role_key(party.role) for party in spec.parties}
+    for party in spec.parties:
+        name = _name_key(party.name)
+        role = _role_key(party.role)
+        legacy_name = name == party.role.strip().casefold()
+        matches = [
+            decl
+            for decl in unmatched
+            if (not role or _role_key(decl.role) == role)
+            and (name == _name_key(decl.label) or (legacy_name and name == _name_key(decl.name)))
+        ]
+        if len(matches) == 1:
+            unmatched.remove(matches[0])
+            continue
+        findings.append(
+            _finding(
+                "V006_PARTY_MISMATCH",
+                Severity.CRITICAL,
+                f"для стороны {party.name!r} ({party.role or 'роль не задана'}) "
+                f"в DSL найдено соответствий: {len(matches)}, ожидается одно",
+            )
+        )
+
+    extra_parties = [
+        decl.label
+        for decl in unmatched
+        if _role_key(decl.role) != "arbiter" or "arbiter" in expected_roles
+    ]
+    if extra_parties:
+        findings.append(
+            _finding(
+                "V006_PARTY_MISMATCH",
+                Severity.CRITICAL,
+                f"в DSL добавлены стороны, которых нет в DealSpec: {', '.join(extra_parties)}",
+            )
+        )
+    return findings
+
+
+def _check_spec_deadline(contract: DSLContract, expected: int) -> list[Finding]:
+    active_states = _reachable(_graph(contract), [contract.initial]) - set(contract.terminals)
+    deadline_states = {
+        transition.target
+        for transition in contract.transitions
+        if transition.source in active_states and transition.event == "FUND"
+    }
+    timeouts = [timeout for timeout in contract.timeouts if timeout.source in active_states]
+    if not deadline_states:
+        if len(timeouts) > 1:
+            return [
+                _finding(
+                    "V006_DEADLINE_AMBIGUOUS",
+                    Severity.CRITICAL,
+                    "без перехода FUND нельзя выделить таймаут сделки среди нескольких таймаутов",
+                )
+            ]
+        if not timeouts:
+            return [
+                _finding(
+                    "V006_DEADLINE_MISSING",
+                    Severity.CRITICAL,
+                    f"в DSL нет достижимого таймаута для срока {expected} дн. из DealSpec",
+                )
+            ]
+        deadline_states = {timeouts[0].source}
+
+    findings: list[Finding] = []
+    for state in sorted(deadline_states):
+        days = {timeout.days for timeout in timeouts if timeout.source == state}
+        if not days:
+            findings.append(
+                _finding(
+                    "V006_DEADLINE_MISSING",
+                    Severity.CRITICAL,
+                    f"из состояния {state} нет таймаута для срока {expected} дн. из DealSpec",
+                )
+            )
+        elif days != {expected}:
+            actual = ", ".join(str(value) for value in sorted(days))
+            findings.append(
+                _finding(
+                    "V006_DEADLINE_MISMATCH",
+                    Severity.CRITICAL,
+                    f"таймаут из {state} ({actual} дн.) не совпадает с DealSpec ({expected} дн.)",
+                )
+            )
+    return findings
 
 
 def check_spec_match(contract: DSLContract, spec: DealSpec | None) -> list[Finding]:
@@ -153,15 +290,9 @@ def check_spec_match(contract: DSLContract, spec: DealSpec | None) -> list[Findi
                 f"валюта в DSL ({contract.currency}) не совпадает с DealSpec ({spec.currency})",
             )
         )
-    declared = {party.role for party in contract.parties}
-    if "buyer" not in declared or "seller" not in declared:
-        findings.append(
-            _finding(
-                "V006_ROLE_MISMATCH",
-                Severity.WARNING,
-                "в DSL нет явных ролей buyer/seller",
-            )
-        )
+    findings.extend(_check_spec_parties(contract, spec))
+    if spec.deadline_days is not None:
+        findings.extend(_check_spec_deadline(contract, spec.deadline_days))
     return findings
 
 
