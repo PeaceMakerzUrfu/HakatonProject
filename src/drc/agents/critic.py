@@ -200,6 +200,9 @@ class Critic(Agent):
 def __init__(self) -> None:
         self.report: CriticReport | None = None
 
+    def __init__(self) -> None:
+        self.report: CriticReport | None = None
+
     def run(self, ctx: PipelineContext) -> None:
         try:
             if ctx.contract is None:
