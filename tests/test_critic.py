@@ -93,7 +93,6 @@ def critic_case(case: dict):
         )
     return pytest.param(case, id=case["id"], marks=marks)
 
-
 @pytest.mark.parametrize("case", [critic_case(case) for case in load_cases()])
 def test_critic_labeled_case(case: dict) -> None:
     ctx = PipelineContext(raw_text=case["raw_text"])
