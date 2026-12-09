@@ -97,7 +97,7 @@ def analyze(contract: DSLContract) -> CriticReport:
                 attacks.append(Attack(
                     "C_DOUBLE_SPEND", path,
                     "Направить первую выплату в согласованное терминальное состояние "
-                    "и исключить повторный PAY/RESOLVE_PAY на том же пути.",                attacks.append(Attack(
+                    "и исключить повторный PAY/RESOLVE_PAY на том же пути.",
                     ))
                 double_found = True
             if funded and funding and not funding_found:
