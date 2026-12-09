@@ -98,7 +98,7 @@ def analyze(contract: DSLContract) -> CriticReport:
                     "C_DOUBLE_SPEND", path,
                     "Направить первую выплату в согласованное терминальное состояние "
                     "и исключить повторный PAY/RESOLVE_PAY на том же пути.",
-                ))
+                     ))
                 double_found = True
             if funded and funding and not funding_found:
                 attacks.append(Attack(
@@ -197,8 +197,7 @@ def analyze(contract: DSLContract) -> CriticReport:
 
 class Critic(Agent):
     name = "critic"
-
-    def __init__(self) -> None:
+def __init__(self) -> None:
         self.report: CriticReport | None = None
 
     def run(self, ctx: PipelineContext) -> None:
