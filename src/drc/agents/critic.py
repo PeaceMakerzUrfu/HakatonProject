@@ -10,6 +10,19 @@ from drc.dsl.ast import DSLContract
 from drc.dsl.parser import DSLError, parse_dsl
 from drc.models import Finding, PipelineContext, Severity
 
+PAYMENT_EVENTS = {"PAY", "RESOLVE_PAY"}
+RESOLUTION_EVENTS = {"RESOLVE_PAY", "RESOLVE_REFUND"}
+SENSITIVE_EVENTS = PAYMENT_EVENTS | RESOLUTION_EVENTS | {
+    "FUND", "CONFIRM_DELIVERY", "CANCEL", "DISPUTE",
+}
+PRIORITIES = {
+    "C_ARBITER_AUTHORITY": "high",
+    "C_REPEAT_FUND": "high",
+    "C_RESERVED_TIMEOUT": "high",
+    "C_ZERO_TIMEOUT": "medium",
+    "C_TERMINAL_EDGE": "low",
+}
+PRIORITY_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3}
 
 @dataclass(frozen=True)
 class Attack:
@@ -115,6 +128,11 @@ def analyze(contract: DSLContract) -> CriticReport:
 
 class Critic(Agent):
     name = "critic"
+def __init__(self) -> None:
+        self.report: CriticReport | None = None
+
+    def __init__(self) -> None:
+        self.report: CriticReport | None = None
 
     def __init__(self) -> None:
         self.report: CriticReport | None = None
@@ -136,3 +154,11 @@ class Critic(Agent):
                     f"Сценарий: {a.scenario}\nПравка: {a.fix}", self.name)
             for a in self.report.attacks
         )
+
+    @staticmethod
+    def _invalid(reason: str) -> CriticReport:
+        # Парсер может включить исходную строку в ошибку.
+        return CriticReport((Attack(
+            "C_INVALID_CONTRACT", reason,
+            "Исправить формат DSL в композере и повторить проверку.",
+        ),))

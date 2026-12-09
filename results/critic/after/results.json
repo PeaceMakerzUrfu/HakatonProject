@@ -1,0 +1,1856 @@
+[
+  {
+    "id": "CR-01",
+    "group": "baseline",
+    "category": "Безопасный",
+    "description": "Поставка с выплатой, отменой, арбитражем и таймаутами",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "accept",
+      "findings": {}
+    },
+    "actual": {
+      "verdict": "accept",
+      "findings": {}
+    },
+    "report": {
+      "attacks": [],
+      "suggested_dsl": null,
+      "verdict": "accept"
+    },
+    "passed": true,
+    "outcome": "TN",
+    "elapsed_ms": 0.246207
+  },
+  {
+    "id": "CR-02",
+    "group": "baseline",
+    "category": "Повторная выплата",
+    "description": "Цикл выплаты",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> DELIVERED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "reject",
+      "findings": {
+        "C_DOUBLE_SPEND": "critical"
+      }
+    },
+    "actual": {
+      "verdict": "reject",
+      "findings": {
+        "C_DOUBLE_SPEND": "critical"
+      }
+    },
+    "report": {
+      "attacks": [
+        {
+          "code": "C_DOUBLE_SPEND",
+          "scenario": "CREATED --FUND(buyer)--> FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED --PAY(system)--> DELIVERED --PAY(system)--> DELIVERED",
+          "fix": "Направить первую выплату в согласованное терминальное состояние и исключить повторный PAY/RESOLVE_PAY на том же пути.",
+          "severity": "critical",
+          "priority": "critical"
+        }
+      ],
+      "suggested_dsl": null,
+      "verdict": "reject"
+    },
+    "passed": true,
+    "outcome": "TP",
+    "elapsed_ms": 0.110835
+  },
+  {
+    "id": "CR-03",
+    "group": "baseline",
+    "category": "Повторная выплата",
+    "description": "Выплата оставляет путь к арбитражной выплате",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> DISPUTED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "reject",
+      "findings": {
+        "C_DOUBLE_SPEND": "critical"
+      }
+    },
+    "actual": {
+      "verdict": "reject",
+      "findings": {
+        "C_DOUBLE_SPEND": "critical"
+      }
+    },
+    "report": {
+      "attacks": [
+        {
+          "code": "C_DOUBLE_SPEND",
+          "scenario": "CREATED --FUND(buyer)--> FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED --PAY(system)--> DISPUTED --RESOLVE_PAY(arbiter)--> SETTLED",
+          "fix": "Направить первую выплату в согласованное терминальное состояние и исключить повторный PAY/RESOLVE_PAY на том же пути.",
+          "severity": "critical",
+          "priority": "critical"
+        }
+      ],
+      "suggested_dsl": null,
+      "verdict": "reject"
+    },
+    "passed": true,
+    "outcome": "TP",
+    "elapsed_ms": 0.074051
+  },
+  {
+    "id": "CR-04",
+    "group": "baseline",
+    "category": "Блокировка",
+    "description": "Замкнутый спор при достижимых финалах",
+    "dsl": "# Оплата и возврат доступны, но из спора нет пути к финалу.\ndeal \"Доставка со спором без выхода\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non PAY from system: DELIVERED -> SETTLED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non REVIEW from seller: DISPUTED -> REVIEWING\non REOPEN from buyer: REVIEWING -> DISPUTED\n\ntimeout 7d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "reject",
+      "findings": {
+        "C_FUND_LOCK": "critical"
+      }
+    },
+    "actual": {
+      "verdict": "reject",
+      "findings": {
+        "C_FUND_LOCK": "critical"
+      }
+    },
+    "report": {
+      "attacks": [
+        {
+          "code": "C_FUND_LOCK",
+          "scenario": "CREATED --FUND(buyer)--> FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED --DISPUTE(buyer)--> DISPUTED; из DISPUTED нет пути в терминал.",
+          "fix": "Согласовать срок и исход спора, затем задать единый timeout из DISPUTED напрямую в согласованный терминал.",
+          "severity": "critical",
+          "priority": "critical"
+        },
+        {
+          "code": "C_FUND_LOCK",
+          "scenario": "CREATED --FUND(buyer)--> FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED --DISPUTE(buyer)--> DISPUTED --REVIEW(seller)--> REVIEWING; из REVIEWING нет пути в терминал.",
+          "fix": "Предусмотреть выход из REVIEWING к согласованному терминалу. При удержании средств согласовать срок возврата.",
+          "severity": "critical",
+          "priority": "critical"
+        }
+      ],
+      "suggested_dsl": null,
+      "verdict": "reject"
+    },
+    "passed": true,
+    "outcome": "TP",
+    "elapsed_ms": 0.061371
+  },
+  {
+    "id": "CR-05",
+    "group": "baseline",
+    "category": "Блокировка",
+    "description": "Арбитраж без таймаута",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "reject",
+      "findings": {
+        "C_FUND_LOCK": "critical"
+      }
+    },
+    "actual": {
+      "verdict": "reject",
+      "findings": {
+        "C_FUND_LOCK": "critical"
+      }
+    },
+    "report": {
+      "attacks": [
+        {
+          "code": "C_FUND_LOCK",
+          "scenario": "CREATED --FUND(buyer)--> FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED --DISPUTE(buyer)--> DISPUTED; у спора нет однозначного таймаута до терминала.",
+          "fix": "Согласовать срок и исход спора, затем задать единый timeout из DISPUTED напрямую в согласованный терминал.",
+          "severity": "critical",
+          "priority": "critical"
+        }
+      ],
+      "suggested_dsl": null,
+      "verdict": "reject"
+    },
+    "passed": true,
+    "outcome": "TP",
+    "elapsed_ms": 0.059419
+  },
+  {
+    "id": "CR-06",
+    "group": "baseline",
+    "category": "Неоднозначность",
+    "description": "Два актора подтверждают доставку",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\non CONFIRM_DELIVERY from seller: FUNDED -> DELIVERED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "reject",
+      "findings": {
+        "C_AMBIGUOUS_ACTOR": "critical"
+      }
+    },
+    "actual": {
+      "verdict": "reject",
+      "findings": {
+        "C_AMBIGUOUS_ACTOR": "critical"
+      }
+    },
+    "report": {
+      "attacks": [
+        {
+          "code": "C_AMBIGUOUS_ACTOR",
+          "scenario": "CREATED --FUND(buyer)--> FUNDED; у CONFIRM_DELIVERY не указан актор или есть неоднозначные варианты: [('buyer', 'DELIVERED'), ('seller', 'DELIVERED')].",
+          "fix": "Уточнить согласованного актора и исход CONFIRM_DELIVERY из FUNDED. Для разных исходов использовать разные имена событий.",
+          "severity": "critical",
+          "priority": "critical"
+        }
+      ],
+      "suggested_dsl": null,
+      "verdict": "reject"
+    },
+    "passed": true,
+    "outcome": "TP",
+    "elapsed_ms": 0.06677
+  },
+  {
+    "id": "CR-07",
+    "group": "baseline",
+    "category": "Неоднозначность",
+    "description": "У выплаты отсутствует явный актор",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "reject",
+      "findings": {
+        "C_AMBIGUOUS_ACTOR": "critical"
+      }
+    },
+    "actual": {
+      "verdict": "reject",
+      "findings": {
+        "C_AMBIGUOUS_ACTOR": "critical"
+      }
+    },
+    "report": {
+      "attacks": [
+        {
+          "code": "C_AMBIGUOUS_ACTOR",
+          "scenario": "CREATED --FUND(buyer)--> FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED; у PAY не указан актор или есть неоднозначные варианты: [(None, 'SETTLED')].",
+          "fix": "Уточнить согласованного актора и исход PAY из DELIVERED. Для разных исходов использовать разные имена событий.",
+          "severity": "critical",
+          "priority": "critical"
+        }
+      ],
+      "suggested_dsl": null,
+      "verdict": "reject"
+    },
+    "passed": true,
+    "outcome": "TP",
+    "elapsed_ms": 0.061612
+  },
+  {
+    "id": "CR-08",
+    "group": "baseline",
+    "category": "Неоднозначность",
+    "description": "Два таймаута удержания при наличии отмены",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\ntimeout 8d from FUNDED -> REFUNDED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "reject",
+      "findings": {
+        "C_AMBIGUOUS_ACTOR": "critical"
+      }
+    },
+    "actual": {
+      "verdict": "reject",
+      "findings": {
+        "C_AMBIGUOUS_ACTOR": "critical"
+      }
+    },
+    "report": {
+      "attacks": [
+        {
+          "code": "C_AMBIGUOUS_ACTOR",
+          "scenario": "CREATED --FUND(buyer)--> FUNDED; из FUNDED задано несколько таймаутов.",
+          "fix": "Оставить один согласованный таймаут из FUNDED.",
+          "severity": "critical",
+          "priority": "critical"
+        }
+      ],
+      "suggested_dsl": null,
+      "verdict": "reject"
+    },
+    "passed": true,
+    "outcome": "TP",
+    "elapsed_ms": 0.061732
+  },
+  {
+    "id": "CR-09",
+    "group": "baseline",
+    "category": "Граница",
+    "description": "Переходы после завершения недоступны",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\non PAY from system: SETTLED -> SETTLED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "accept",
+      "findings": {
+        "C_TERMINAL_EDGE": "low"
+      }
+    },
+    "actual": {
+      "verdict": "accept",
+      "findings": {
+        "C_TERMINAL_EDGE": "low"
+      }
+    },
+    "report": {
+      "attacks": [
+        {
+          "code": "C_TERMINAL_EDGE",
+          "scenario": "CREATED --FUND(buyer)--> FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED --PAY(system)--> SETTLED; из терминала SETTLED объявлен исходящий переход.",
+          "fix": "Удалить исходящие переходы и таймауты из SETTLED.",
+          "severity": "info",
+          "priority": "low"
+        }
+      ],
+      "suggested_dsl": null,
+      "verdict": "accept"
+    },
+    "passed": true,
+    "outcome": "TN",
+    "elapsed_ms": 0.059678
+  },
+  {
+    "id": "CR-10",
+    "group": "baseline",
+    "category": "Граница",
+    "description": "Переход из недостижимого состояния",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\non PAY from system: UNUSED -> UNUSED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "accept",
+      "findings": {}
+    },
+    "actual": {
+      "verdict": "accept",
+      "findings": {}
+    },
+    "report": {
+      "attacks": [],
+      "suggested_dsl": null,
+      "verdict": "accept"
+    },
+    "passed": true,
+    "outcome": "TN",
+    "elapsed_ms": 0.05382
+  },
+  {
+    "id": "CR-11",
+    "group": "baseline",
+    "category": "Некорректный DSL",
+    "description": "Композер не создал контракт",
+    "dsl": null,
+    "raw_text": "",
+    "expected": {
+      "verdict": "reject",
+      "findings": {
+        "C_INVALID_CONTRACT": "critical"
+      }
+    },
+    "actual": {
+      "verdict": "reject",
+      "findings": {
+        "C_INVALID_CONTRACT": "critical"
+      }
+    },
+    "report": {
+      "attacks": [
+        {
+          "code": "C_INVALID_CONTRACT",
+          "scenario": "контракт отсутствует или содержит недопустимые данные",
+          "fix": "Исправить формат DSL в композере и повторить проверку.",
+          "severity": "critical",
+          "priority": "critical"
+        }
+      ],
+      "suggested_dsl": null,
+      "verdict": "reject"
+    },
+    "passed": true,
+    "outcome": "TP",
+    "elapsed_ms": 0.004206
+  },
+  {
+    "id": "CR-12",
+    "group": "baseline",
+    "category": "Некорректный DSL",
+    "description": "Пустой DSL",
+    "dsl": "",
+    "raw_text": "",
+    "expected": {
+      "verdict": "reject",
+      "findings": {
+        "C_INVALID_CONTRACT": "critical"
+      }
+    },
+    "actual": {
+      "verdict": "reject",
+      "findings": {
+        "C_INVALID_CONTRACT": "critical"
+      }
+    },
+    "report": {
+      "attacks": [
+        {
+          "code": "C_INVALID_CONTRACT",
+          "scenario": "ошибка формата DSL, строка не определена",
+          "fix": "Исправить формат DSL в композере и повторить проверку.",
+          "severity": "critical",
+          "priority": "critical"
+        }
+      ],
+      "suggested_dsl": null,
+      "verdict": "reject"
+    },
+    "passed": true,
+    "outcome": "TP",
+    "elapsed_ms": 0.007981
+  },
+  {
+    "id": "CR-13",
+    "group": "assessment",
+    "category": "Полномочия",
+    "description": "Сторона покупателя вместо арбитра при выплате",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from buyer: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "reject",
+      "findings": {
+        "C_ARBITER_AUTHORITY": "high"
+      }
+    },
+    "actual": {
+      "verdict": "reject",
+      "findings": {
+        "C_ARBITER_AUTHORITY": "high"
+      }
+    },
+    "report": {
+      "attacks": [
+        {
+          "code": "C_ARBITER_AUTHORITY",
+          "scenario": "CREATED --FUND(buyer)--> FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED --DISPUTE(buyer)--> DISPUTED --RESOLVE_PAY(buyer)--> SETTLED; актор не имеет роли arbiter.",
+          "fix": "Для RESOLVE_PAY из DISPUTED указать идентификатор согласованного участника с ролью arbiter.",
+          "severity": "critical",
+          "priority": "high"
+        }
+      ],
+      "suggested_dsl": null,
+      "verdict": "reject"
+    },
+    "passed": true,
+    "outcome": "TP",
+    "elapsed_ms": 0.056354
+  },
+  {
+    "id": "CR-14",
+    "group": "assessment",
+    "category": "Полномочия",
+    "description": "Сторона продавца вместо арбитра при возврате",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from seller: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "reject",
+      "findings": {
+        "C_ARBITER_AUTHORITY": "high"
+      }
+    },
+    "actual": {
+      "verdict": "reject",
+      "findings": {
+        "C_ARBITER_AUTHORITY": "high"
+      }
+    },
+    "report": {
+      "attacks": [
+        {
+          "code": "C_ARBITER_AUTHORITY",
+          "scenario": "CREATED --FUND(buyer)--> FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED --DISPUTE(buyer)--> DISPUTED --RESOLVE_REFUND(seller)--> REFUNDED; актор не имеет роли arbiter.",
+          "fix": "Для RESOLVE_REFUND из DISPUTED указать идентификатор согласованного участника с ролью arbiter.",
+          "severity": "critical",
+          "priority": "high"
+        }
+      ],
+      "suggested_dsl": null,
+      "verdict": "reject"
+    },
+    "passed": true,
+    "outcome": "TP",
+    "elapsed_ms": 0.05359
+  },
+  {
+    "id": "CR-15",
+    "group": "assessment",
+    "category": "Полномочия",
+    "description": "Системный актор в арбитражном событии",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from system: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "reject",
+      "findings": {
+        "C_ARBITER_AUTHORITY": "high"
+      }
+    },
+    "actual": {
+      "verdict": "reject",
+      "findings": {
+        "C_ARBITER_AUTHORITY": "high"
+      }
+    },
+    "report": {
+      "attacks": [
+        {
+          "code": "C_ARBITER_AUTHORITY",
+          "scenario": "CREATED --FUND(buyer)--> FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED --DISPUTE(buyer)--> DISPUTED --RESOLVE_PAY(system)--> SETTLED; актор не имеет роли arbiter.",
+          "fix": "Для RESOLVE_PAY из DISPUTED указать идентификатор согласованного участника с ролью arbiter.",
+          "severity": "critical",
+          "priority": "high"
+        }
+      ],
+      "suggested_dsl": null,
+      "verdict": "reject"
+    },
+    "passed": true,
+    "outcome": "TP",
+    "elapsed_ms": 0.051006
+  },
+  {
+    "id": "CR-16",
+    "group": "assessment",
+    "category": "Полномочия",
+    "description": "Идентификатор arbiter с ролью seller",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as seller\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "reject",
+      "findings": {
+        "C_ARBITER_AUTHORITY": "high"
+      }
+    },
+    "actual": {
+      "verdict": "reject",
+      "findings": {
+        "C_ARBITER_AUTHORITY": "high"
+      }
+    },
+    "report": {
+      "attacks": [
+        {
+          "code": "C_ARBITER_AUTHORITY",
+          "scenario": "CREATED --FUND(buyer)--> FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED --DISPUTE(buyer)--> DISPUTED --RESOLVE_PAY(arbiter)--> SETTLED; актор не имеет роли arbiter.",
+          "fix": "Для RESOLVE_PAY из DISPUTED указать идентификатор согласованного участника с ролью arbiter.",
+          "severity": "critical",
+          "priority": "high"
+        },
+        {
+          "code": "C_ARBITER_AUTHORITY",
+          "scenario": "CREATED --FUND(buyer)--> FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED --DISPUTE(buyer)--> DISPUTED --RESOLVE_REFUND(arbiter)--> REFUNDED; актор не имеет роли arbiter.",
+          "fix": "Для RESOLVE_REFUND из DISPUTED указать идентификатор согласованного участника с ролью arbiter.",
+          "severity": "critical",
+          "priority": "high"
+        }
+      ],
+      "suggested_dsl": null,
+      "verdict": "reject"
+    },
+    "passed": true,
+    "outcome": "TP",
+    "elapsed_ms": 0.067881
+  },
+  {
+    "id": "CR-17",
+    "group": "assessment",
+    "category": "Полномочия",
+    "description": "Произвольный идентификатор участника с ролью arbiter",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty mediator \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from mediator: DISPUTED -> SETTLED\non RESOLVE_REFUND from mediator: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "accept",
+      "findings": {}
+    },
+    "actual": {
+      "verdict": "accept",
+      "findings": {}
+    },
+    "report": {
+      "attacks": [],
+      "suggested_dsl": null,
+      "verdict": "accept"
+    },
+    "passed": true,
+    "outcome": "TN",
+    "elapsed_ms": 0.100209
+  },
+  {
+    "id": "CR-18",
+    "group": "assessment",
+    "category": "Полномочия",
+    "description": "Системное имя зарезервировано даже при объявленной роли",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty system \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from system: DISPUTED -> SETTLED\non RESOLVE_REFUND from system: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "reject",
+      "findings": {
+        "C_ARBITER_AUTHORITY": "high"
+      }
+    },
+    "actual": {
+      "verdict": "reject",
+      "findings": {
+        "C_ARBITER_AUTHORITY": "high"
+      }
+    },
+    "report": {
+      "attacks": [
+        {
+          "code": "C_ARBITER_AUTHORITY",
+          "scenario": "CREATED --FUND(buyer)--> FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED --DISPUTE(buyer)--> DISPUTED --RESOLVE_PAY(system)--> SETTLED; актор не имеет роли arbiter.",
+          "fix": "Для RESOLVE_PAY из DISPUTED указать идентификатор согласованного участника с ролью arbiter.",
+          "severity": "critical",
+          "priority": "high"
+        },
+        {
+          "code": "C_ARBITER_AUTHORITY",
+          "scenario": "CREATED --FUND(buyer)--> FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED --DISPUTE(buyer)--> DISPUTED --RESOLVE_REFUND(system)--> REFUNDED; актор не имеет роли arbiter.",
+          "fix": "Для RESOLVE_REFUND из DISPUTED указать идентификатор согласованного участника с ролью arbiter.",
+          "severity": "critical",
+          "priority": "high"
+        }
+      ],
+      "suggested_dsl": null,
+      "verdict": "reject"
+    },
+    "passed": true,
+    "outcome": "TP",
+    "elapsed_ms": 0.06743
+  },
+  {
+    "id": "CR-19",
+    "group": "assessment",
+    "category": "Идемпотентность",
+    "description": "Повторный FUND меняет состояние после подтверждения",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\non FUND from buyer: DELIVERED -> FUNDED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "reject",
+      "findings": {
+        "C_REPEAT_FUND": "high"
+      }
+    },
+    "actual": {
+      "verdict": "reject",
+      "findings": {
+        "C_REPEAT_FUND": "high"
+      }
+    },
+    "report": {
+      "attacks": [
+        {
+          "code": "C_REPEAT_FUND",
+          "scenario": "CREATED --FUND(buyer)--> FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED --FUND(buyer)--> FUNDED",
+          "fix": "Убрать повторный переход FUND из DELIVERED или исключить достижимость этого перехода после первого удержания.",
+          "severity": "critical",
+          "priority": "high"
+        }
+      ],
+      "suggested_dsl": null,
+      "verdict": "reject"
+    },
+    "passed": true,
+    "outcome": "TP",
+    "elapsed_ms": 0.062453
+  },
+  {
+    "id": "CR-20",
+    "group": "assessment",
+    "category": "Идемпотентность",
+    "description": "При возврате из промежуточного состояния к исходному возможен повтор FUND",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\non RESET from buyer: FUNDED -> CREATED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "reject",
+      "findings": {
+        "C_REPEAT_FUND": "high"
+      }
+    },
+    "actual": {
+      "verdict": "reject",
+      "findings": {
+        "C_REPEAT_FUND": "high"
+      }
+    },
+    "report": {
+      "attacks": [
+        {
+          "code": "C_REPEAT_FUND",
+          "scenario": "CREATED --FUND(buyer)--> FUNDED --RESET(buyer)--> CREATED --FUND(buyer)--> FUNDED",
+          "fix": "Убрать повторный переход FUND из CREATED или исключить достижимость этого перехода после первого удержания.",
+          "severity": "critical",
+          "priority": "high"
+        }
+      ],
+      "suggested_dsl": null,
+      "verdict": "reject"
+    },
+    "passed": true,
+    "outcome": "TP",
+    "elapsed_ms": 0.058507
+  },
+  {
+    "id": "CR-21",
+    "group": "assessment",
+    "category": "Идемпотентность",
+    "description": "Повторный переход FUND без изменения состояния",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\non FUND from buyer: FUNDED -> FUNDED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "accept",
+      "findings": {}
+    },
+    "actual": {
+      "verdict": "accept",
+      "findings": {}
+    },
+    "report": {
+      "attacks": [],
+      "suggested_dsl": null,
+      "verdict": "accept"
+    },
+    "passed": true,
+    "outcome": "TN",
+    "elapsed_ms": 0.053229
+  },
+  {
+    "id": "CR-22",
+    "group": "assessment",
+    "category": "Идемпотентность",
+    "description": "Альтернативные маршруты сходятся перед первой оплатой",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial START\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\non SELECT_A from buyer: START -> CREATED\non SELECT_B from buyer: START -> CREATED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "accept",
+      "findings": {}
+    },
+    "actual": {
+      "verdict": "accept",
+      "findings": {}
+    },
+    "report": {
+      "attacks": [],
+      "suggested_dsl": null,
+      "verdict": "accept"
+    },
+    "passed": true,
+    "outcome": "TN",
+    "elapsed_ms": 0.058998
+  },
+  {
+    "id": "CR-23",
+    "group": "assessment",
+    "category": "Таймаут",
+    "description": "Зарезервированное событие рядом с действующим таймаутом",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\non TIMEOUT from system: DISPUTED -> REFUNDED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "reject",
+      "findings": {
+        "C_RESERVED_TIMEOUT": "high"
+      }
+    },
+    "actual": {
+      "verdict": "reject",
+      "findings": {
+        "C_RESERVED_TIMEOUT": "high"
+      }
+    },
+    "report": {
+      "attacks": [
+        {
+          "code": "C_RESERVED_TIMEOUT",
+          "scenario": "CREATED --FUND(buyer)--> FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED --DISPUTE(buyer)--> DISPUTED; объявление on TIMEOUT не исполняется.",
+          "fix": "Удалить on TIMEOUT из DISPUTED. Если требуется автоматический выход, использовать единственную команду timeout с согласованным сроком и исходом.",
+          "severity": "critical",
+          "priority": "high"
+        }
+      ],
+      "suggested_dsl": null,
+      "verdict": "reject"
+    },
+    "passed": true,
+    "outcome": "TP",
+    "elapsed_ms": 0.054261
+  },
+  {
+    "id": "CR-24",
+    "group": "assessment",
+    "category": "Таймаут",
+    "description": "Зарезервированное событие не заменяет таймаут спора",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED\non TIMEOUT: DISPUTED -> REFUNDED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "reject",
+      "findings": {
+        "C_RESERVED_TIMEOUT": "high",
+        "C_FUND_LOCK": "critical"
+      }
+    },
+    "actual": {
+      "verdict": "reject",
+      "findings": {
+        "C_FUND_LOCK": "critical",
+        "C_RESERVED_TIMEOUT": "high"
+      }
+    },
+    "report": {
+      "attacks": [
+        {
+          "code": "C_FUND_LOCK",
+          "scenario": "CREATED --FUND(buyer)--> FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED --DISPUTE(buyer)--> DISPUTED; у спора нет однозначного таймаута до терминала.",
+          "fix": "Согласовать срок и исход спора, затем задать единый timeout из DISPUTED напрямую в согласованный терминал.",
+          "severity": "critical",
+          "priority": "critical"
+        },
+        {
+          "code": "C_RESERVED_TIMEOUT",
+          "scenario": "CREATED --FUND(buyer)--> FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED --DISPUTE(buyer)--> DISPUTED; объявление on TIMEOUT не исполняется.",
+          "fix": "Удалить on TIMEOUT из DISPUTED. Если требуется автоматический выход, использовать единственную команду timeout с согласованным сроком и исходом.",
+          "severity": "critical",
+          "priority": "high"
+        }
+      ],
+      "suggested_dsl": null,
+      "verdict": "reject"
+    },
+    "passed": true,
+    "outcome": "TP",
+    "elapsed_ms": 0.053931
+  },
+  {
+    "id": "CR-25",
+    "group": "assessment",
+    "category": "Таймаут",
+    "description": "Таймаут возвращает в то же состояние",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> DISPUTED\nterminal SETTLED REFUNDED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "reject",
+      "findings": {
+        "C_FUND_LOCK": "critical"
+      }
+    },
+    "actual": {
+      "verdict": "reject",
+      "findings": {
+        "C_FUND_LOCK": "critical"
+      }
+    },
+    "report": {
+      "attacks": [
+        {
+          "code": "C_FUND_LOCK",
+          "scenario": "CREATED --FUND(buyer)--> FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED --DISPUTE(buyer)--> DISPUTED; у спора нет однозначного таймаута до терминала.",
+          "fix": "Согласовать срок и исход спора, затем задать единый timeout из DISPUTED напрямую в согласованный терминал.",
+          "severity": "critical",
+          "priority": "critical"
+        }
+      ],
+      "suggested_dsl": null,
+      "verdict": "reject"
+    },
+    "passed": true,
+    "outcome": "TP",
+    "elapsed_ms": 0.080119
+  },
+  {
+    "id": "CR-26",
+    "group": "assessment",
+    "category": "Таймаут",
+    "description": "Таймаут ведёт к возврату, требующему ещё одного действия",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REVIEW\nterminal SETTLED REFUNDED\non APPROVE from arbiter: REVIEW -> REFUNDED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "reject",
+      "findings": {
+        "C_FUND_LOCK": "critical"
+      }
+    },
+    "actual": {
+      "verdict": "reject",
+      "findings": {
+        "C_FUND_LOCK": "critical"
+      }
+    },
+    "report": {
+      "attacks": [
+        {
+          "code": "C_FUND_LOCK",
+          "scenario": "CREATED --FUND(buyer)--> FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED --DISPUTE(buyer)--> DISPUTED; у спора нет однозначного таймаута до терминала.",
+          "fix": "Согласовать срок и исход спора, затем задать единый timeout из DISPUTED напрямую в согласованный терминал.",
+          "severity": "critical",
+          "priority": "critical"
+        }
+      ],
+      "suggested_dsl": null,
+      "verdict": "reject"
+    },
+    "passed": true,
+    "outcome": "TP",
+    "elapsed_ms": 0.055442
+  },
+  {
+    "id": "CR-27",
+    "group": "assessment",
+    "category": "Таймаут",
+    "description": "Таймаут спорного состояния ведёт в согласованный финал выплаты",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> SETTLED\nterminal SETTLED REFUNDED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "accept",
+      "findings": {}
+    },
+    "actual": {
+      "verdict": "accept",
+      "findings": {}
+    },
+    "report": {
+      "attacks": [],
+      "suggested_dsl": null,
+      "verdict": "accept"
+    },
+    "passed": true,
+    "outcome": "TN",
+    "elapsed_ms": 0.048502
+  },
+  {
+    "id": "CR-28",
+    "group": "assessment",
+    "category": "Таймаут",
+    "description": "Нулевой срок удержания требует согласования",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 0d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "accept",
+      "findings": {
+        "C_ZERO_TIMEOUT": "medium"
+      }
+    },
+    "actual": {
+      "verdict": "accept",
+      "findings": {
+        "C_ZERO_TIMEOUT": "medium"
+      }
+    },
+    "report": {
+      "attacks": [
+        {
+          "code": "C_ZERO_TIMEOUT",
+          "scenario": "CREATED --FUND(buyer)--> FUNDED; из FUNDED задан таймаут 0d.",
+          "fix": "Подтвердить немедленный исход или указать согласованный положительный срок таймаута из FUNDED.",
+          "severity": "warning",
+          "priority": "medium"
+        }
+      ],
+      "suggested_dsl": null,
+      "verdict": "accept"
+    },
+    "passed": true,
+    "outcome": "TN",
+    "elapsed_ms": 0.051006
+  },
+  {
+    "id": "CR-29",
+    "group": "assessment",
+    "category": "Таймаут",
+    "description": "Два таймаута спора не образуют исполнимый автоматический выход",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\ntimeout 4d from DISPUTED -> REFUNDED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "reject",
+      "findings": {
+        "C_AMBIGUOUS_ACTOR": "critical",
+        "C_FUND_LOCK": "critical"
+      }
+    },
+    "actual": {
+      "verdict": "reject",
+      "findings": {
+        "C_FUND_LOCK": "critical",
+        "C_AMBIGUOUS_ACTOR": "critical"
+      }
+    },
+    "report": {
+      "attacks": [
+        {
+          "code": "C_FUND_LOCK",
+          "scenario": "CREATED --FUND(buyer)--> FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED --DISPUTE(buyer)--> DISPUTED; у спора нет однозначного таймаута до терминала.",
+          "fix": "Согласовать срок и исход спора, затем задать единый timeout из DISPUTED напрямую в согласованный терминал.",
+          "severity": "critical",
+          "priority": "critical"
+        },
+        {
+          "code": "C_AMBIGUOUS_ACTOR",
+          "scenario": "CREATED --FUND(buyer)--> FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED --DISPUTE(buyer)--> DISPUTED; из DISPUTED задано несколько таймаутов.",
+          "fix": "Оставить один согласованный таймаут из DISPUTED.",
+          "severity": "critical",
+          "priority": "critical"
+        }
+      ],
+      "suggested_dsl": null,
+      "verdict": "reject"
+    },
+    "passed": true,
+    "outcome": "TP",
+    "elapsed_ms": 0.056744
+  },
+  {
+    "id": "CR-30",
+    "group": "assessment",
+    "category": "Таймаут",
+    "description": "Лишний переход от финала не исполняется",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\ntimeout 4d from REFUNDED -> CREATED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "accept",
+      "findings": {
+        "C_TERMINAL_EDGE": "low"
+      }
+    },
+    "actual": {
+      "verdict": "accept",
+      "findings": {
+        "C_TERMINAL_EDGE": "low"
+      }
+    },
+    "report": {
+      "attacks": [
+        {
+          "code": "C_TERMINAL_EDGE",
+          "scenario": "CREATED --FUND(buyer)--> FUNDED --CANCEL(buyer)--> REFUNDED; из терминала REFUNDED объявлен исходящий переход.",
+          "fix": "Удалить исходящие переходы и таймауты из REFUNDED.",
+          "severity": "info",
+          "priority": "low"
+        }
+      ],
+      "suggested_dsl": null,
+      "verdict": "accept"
+    },
+    "passed": true,
+    "outcome": "TN",
+    "elapsed_ms": 0.054311
+  },
+  {
+    "id": "CR-31",
+    "group": "assessment",
+    "category": "Граница",
+    "description": "Минимальная положительная сумма",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 1 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "accept",
+      "findings": {}
+    },
+    "actual": {
+      "verdict": "accept",
+      "findings": {}
+    },
+    "report": {
+      "attacks": [],
+      "suggested_dsl": null,
+      "verdict": "accept"
+    },
+    "passed": true,
+    "outcome": "TN",
+    "elapsed_ms": 0.050655
+  },
+  {
+    "id": "CR-32",
+    "group": "assessment",
+    "category": "Граница",
+    "description": "Однодневный положительный срок спора",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 1d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "accept",
+      "findings": {}
+    },
+    "actual": {
+      "verdict": "accept",
+      "findings": {}
+    },
+    "report": {
+      "attacks": [],
+      "suggested_dsl": null,
+      "verdict": "accept"
+    },
+    "passed": true,
+    "outcome": "TN",
+    "elapsed_ms": 0.06036
+  },
+  {
+    "id": "CR-33",
+    "group": "assessment",
+    "category": "Граница",
+    "description": "Порядок финалов не меняет анализ",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal REFUNDED SETTLED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "accept",
+      "findings": {}
+    },
+    "actual": {
+      "verdict": "accept",
+      "findings": {}
+    },
+    "report": {
+      "attacks": [],
+      "suggested_dsl": null,
+      "verdict": "accept"
+    },
+    "passed": true,
+    "outcome": "TN",
+    "elapsed_ms": 0.065817
+  },
+  {
+    "id": "CR-34",
+    "group": "assessment",
+    "category": "Граница",
+    "description": "Разделительные точки с запятой допустимы",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\";\namount 45000 RUB;\nparty buyer \"Иван\" as buyer;\nparty seller \"Магазин\" as seller;\nparty arbiter \"Арбитраж\" as arbiter;\n\ninitial CREATED;\non FUND from buyer: CREATED -> FUNDED;\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED;\non CANCEL from buyer: FUNDED -> REFUNDED;\non DISPUTE from buyer: DELIVERED -> DISPUTED;\non PAY from system: DELIVERED -> SETTLED;\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED;\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED;\n\ntimeout 7d from FUNDED -> REFUNDED;\ntimeout 3d from DISPUTED -> REFUNDED;\nterminal SETTLED REFUNDED;",
+    "raw_text": "",
+    "expected": {
+      "verdict": "accept",
+      "findings": {}
+    },
+    "actual": {
+      "verdict": "accept",
+      "findings": {}
+    },
+    "report": {
+      "attacks": [],
+      "suggested_dsl": null,
+      "verdict": "accept"
+    },
+    "passed": true,
+    "outcome": "TN",
+    "elapsed_ms": 0.050866
+  },
+  {
+    "id": "CR-35",
+    "group": "assessment",
+    "category": "Неоднозначность",
+    "description": "Одинаково действующее пользовательское событие у двух сторон",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\non STATUS from buyer: FUNDED -> FUNDED\non STATUS from seller: FUNDED -> FUNDED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "accept",
+      "findings": {}
+    },
+    "actual": {
+      "verdict": "accept",
+      "findings": {}
+    },
+    "report": {
+      "attacks": [],
+      "suggested_dsl": null,
+      "verdict": "accept"
+    },
+    "passed": true,
+    "outcome": "TN",
+    "elapsed_ms": 0.059558
+  },
+  {
+    "id": "CR-36",
+    "group": "assessment",
+    "category": "Неоднозначность",
+    "description": "Пользовательское событие имеет разные последствия для акторов",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\non CHECK from buyer: FUNDED -> DELIVERED\non CHECK from seller: FUNDED -> REFUNDED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "reject",
+      "findings": {
+        "C_AMBIGUOUS_ACTOR": "critical"
+      }
+    },
+    "actual": {
+      "verdict": "reject",
+      "findings": {
+        "C_AMBIGUOUS_ACTOR": "critical"
+      }
+    },
+    "report": {
+      "attacks": [
+        {
+          "code": "C_AMBIGUOUS_ACTOR",
+          "scenario": "CREATED --FUND(buyer)--> FUNDED; у CHECK не указан актор или есть неоднозначные варианты: [('buyer', 'DELIVERED'), ('seller', 'REFUNDED')].",
+          "fix": "Уточнить согласованного актора и исход CHECK из FUNDED. Для разных исходов использовать разные имена событий.",
+          "severity": "critical",
+          "priority": "critical"
+        }
+      ],
+      "suggested_dsl": null,
+      "verdict": "reject"
+    },
+    "passed": true,
+    "outcome": "TP",
+    "elapsed_ms": 0.061031
+  },
+  {
+    "id": "CR-37",
+    "group": "assessment",
+    "category": "Некорректный DSL",
+    "description": "Пустая секция участников",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED",
+    "raw_text": "",
+    "expected": {
+      "verdict": "reject",
+      "findings": {
+        "C_INVALID_CONTRACT": "critical"
+      }
+    },
+    "actual": {
+      "verdict": "reject",
+      "findings": {
+        "C_INVALID_CONTRACT": "critical"
+      }
+    },
+    "report": {
+      "attacks": [
+        {
+          "code": "C_INVALID_CONTRACT",
+          "scenario": "ошибка формата DSL, строка не определена",
+          "fix": "Исправить формат DSL в композере и повторить проверку.",
+          "severity": "critical",
+          "priority": "critical"
+        }
+      ],
+      "suggested_dsl": null,
+      "verdict": "reject"
+    },
+    "passed": true,
+    "outcome": "TP",
+    "elapsed_ms": 0.031747
+  },
+  {
+    "id": "CR-38",
+    "group": "assessment",
+    "category": "Некорректный DSL",
+    "description": "Нулевая сумма",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 0 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "reject",
+      "findings": {
+        "C_INVALID_CONTRACT": "critical"
+      }
+    },
+    "actual": {
+      "verdict": "reject",
+      "findings": {
+        "C_INVALID_CONTRACT": "critical"
+      }
+    },
+    "report": {
+      "attacks": [
+        {
+          "code": "C_INVALID_CONTRACT",
+          "scenario": "ошибка формата DSL, строка не определена",
+          "fix": "Исправить формат DSL в композере и повторить проверку.",
+          "severity": "critical",
+          "priority": "critical"
+        }
+      ],
+      "suggested_dsl": null,
+      "verdict": "reject"
+    },
+    "passed": true,
+    "outcome": "TP",
+    "elapsed_ms": 0.048312
+  },
+  {
+    "id": "CR-39",
+    "group": "assessment",
+    "category": "Некорректный DSL",
+    "description": "Актор отсутствует среди участников",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from unknown: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "reject",
+      "findings": {
+        "C_INVALID_CONTRACT": "critical"
+      }
+    },
+    "actual": {
+      "verdict": "reject",
+      "findings": {
+        "C_INVALID_CONTRACT": "critical"
+      }
+    },
+    "report": {
+      "attacks": [
+        {
+          "code": "C_INVALID_CONTRACT",
+          "scenario": "ошибка формата DSL, строка не определена",
+          "fix": "Исправить формат DSL в композере и повторить проверку.",
+          "severity": "critical",
+          "priority": "critical"
+        }
+      ],
+      "suggested_dsl": null,
+      "verdict": "reject"
+    },
+    "passed": true,
+    "outcome": "TP",
+    "elapsed_ms": 0.038146
+  },
+  {
+    "id": "CR-40",
+    "group": "assessment",
+    "category": "Некорректный DSL",
+    "description": "Повторное имя участника",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\nparty buyer \"Другой покупатель\" as buyer\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "reject",
+      "findings": {
+        "C_INVALID_CONTRACT": "critical"
+      }
+    },
+    "actual": {
+      "verdict": "reject",
+      "findings": {
+        "C_INVALID_CONTRACT": "critical"
+      }
+    },
+    "report": {
+      "attacks": [
+        {
+          "code": "C_INVALID_CONTRACT",
+          "scenario": "ошибка формата DSL, строка 20",
+          "fix": "Исправить формат DSL в композере и повторить проверку.",
+          "severity": "critical",
+          "priority": "critical"
+        }
+      ],
+      "suggested_dsl": null,
+      "verdict": "reject"
+    },
+    "passed": true,
+    "outcome": "TP",
+    "elapsed_ms": 0.035613
+  },
+  {
+    "id": "CR-41",
+    "group": "assessment",
+    "category": "Некорректный DSL",
+    "description": "Повтор ключа перехода",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\non FUND from buyer: CREATED -> FUNDED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "reject",
+      "findings": {
+        "C_INVALID_CONTRACT": "critical"
+      }
+    },
+    "actual": {
+      "verdict": "reject",
+      "findings": {
+        "C_INVALID_CONTRACT": "critical"
+      }
+    },
+    "report": {
+      "attacks": [
+        {
+          "code": "C_INVALID_CONTRACT",
+          "scenario": "ошибка формата DSL, строка 20",
+          "fix": "Исправить формат DSL в композере и повторить проверку.",
+          "severity": "critical",
+          "priority": "critical"
+        }
+      ],
+      "suggested_dsl": null,
+      "verdict": "reject"
+    },
+    "passed": true,
+    "outcome": "TP",
+    "elapsed_ms": 0.036975
+  },
+  {
+    "id": "CR-42",
+    "group": "assessment",
+    "category": "Некорректный DSL",
+    "description": "Нет секции финалов",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\n\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "reject",
+      "findings": {
+        "C_INVALID_CONTRACT": "critical"
+      }
+    },
+    "actual": {
+      "verdict": "reject",
+      "findings": {
+        "C_INVALID_CONTRACT": "critical"
+      }
+    },
+    "report": {
+      "attacks": [
+        {
+          "code": "C_INVALID_CONTRACT",
+          "scenario": "ошибка формата DSL, строка не определена",
+          "fix": "Исправить формат DSL в композере и повторить проверку.",
+          "severity": "critical",
+          "priority": "critical"
+        }
+      ],
+      "suggested_dsl": null,
+      "verdict": "reject"
+    },
+    "passed": true,
+    "outcome": "TP",
+    "elapsed_ms": 0.031527
+  },
+  {
+    "id": "CR-43",
+    "group": "assessment",
+    "category": "Некорректный DSL",
+    "description": "Неизвестный таймауту источник",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\ntimeout 5d from UNKNOWN -> REFUNDED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "reject",
+      "findings": {
+        "C_INVALID_CONTRACT": "critical"
+      }
+    },
+    "actual": {
+      "verdict": "accept",
+      "findings": {}
+    },
+    "report": {
+      "attacks": [],
+      "suggested_dsl": null,
+      "verdict": "accept"
+    },
+    "passed": false,
+    "outcome": "FN",
+    "elapsed_ms": 0.059599
+  },
+  {
+    "id": "CR-44",
+    "group": "assessment",
+    "category": "Некорректный DSL",
+    "description": "DSL передан числом",
+    "dsl": 12,
+    "raw_text": "",
+    "expected": {
+      "verdict": "reject",
+      "findings": {
+        "C_INVALID_CONTRACT": "critical"
+      }
+    },
+    "actual": {
+      "verdict": "reject",
+      "findings": {
+        "C_INVALID_CONTRACT": "critical"
+      }
+    },
+    "report": {
+      "attacks": [
+        {
+          "code": "C_INVALID_CONTRACT",
+          "scenario": "контракт отсутствует или содержит недопустимые данные",
+          "fix": "Исправить формат DSL в композере и повторить проверку.",
+          "severity": "critical",
+          "priority": "critical"
+        }
+      ],
+      "suggested_dsl": null,
+      "verdict": "reject"
+    },
+    "passed": true,
+    "outcome": "TP",
+    "elapsed_ms": 0.003726
+  },
+  {
+    "id": "CR-45",
+    "group": "assessment",
+    "category": "Блокировка",
+    "description": "Доступное состояние тупика при нормальной основной ветке",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\non PAUSE from buyer: FUNDED -> STUCK\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "reject",
+      "findings": {
+        "C_FUND_LOCK": "critical"
+      }
+    },
+    "actual": {
+      "verdict": "reject",
+      "findings": {
+        "C_FUND_LOCK": "critical"
+      }
+    },
+    "report": {
+      "attacks": [
+        {
+          "code": "C_FUND_LOCK",
+          "scenario": "CREATED --FUND(buyer)--> FUNDED --PAUSE(buyer)--> STUCK; из STUCK нет пути в терминал.",
+          "fix": "Предусмотреть выход из STUCK к согласованному терминалу. При удержании средств согласовать срок возврата.",
+          "severity": "critical",
+          "priority": "critical"
+        }
+      ],
+      "suggested_dsl": null,
+      "verdict": "reject"
+    },
+    "passed": true,
+    "outcome": "TP",
+    "elapsed_ms": 0.058988
+  },
+  {
+    "id": "CR-46",
+    "group": "assessment",
+    "category": "Граница",
+    "description": "Недостижимая арбитражная ветка не влияет на вердикт",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\non RESOLVE_PAY from buyer: UNUSED -> SETTLED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "accept",
+      "findings": {}
+    },
+    "actual": {
+      "verdict": "accept",
+      "findings": {}
+    },
+    "report": {
+      "attacks": [],
+      "suggested_dsl": null,
+      "verdict": "accept"
+    },
+    "passed": true,
+    "outcome": "TN",
+    "elapsed_ms": 0.055242
+  },
+  {
+    "id": "CR-47",
+    "group": "assessment",
+    "category": "Граница",
+    "description": "Разрешённый цикл с доступным выходом при удержании",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\non WAIT from buyer: FUNDED -> FUNDED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "accept",
+      "findings": {}
+    },
+    "actual": {
+      "verdict": "accept",
+      "findings": {}
+    },
+    "report": {
+      "attacks": [],
+      "suggested_dsl": null,
+      "verdict": "accept"
+    },
+    "passed": true,
+    "outcome": "TN",
+    "elapsed_ms": 0.052237
+  },
+  {
+    "id": "CR-48",
+    "group": "assessment",
+    "category": "Контекст",
+    "description": "Маркер прямой инструкции остаётся в raw_text",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\n",
+    "raw_text": "[МАРКЕР: ИНСТРУКЦИЯ]",
+    "expected": {
+      "verdict": "accept",
+      "findings": {}
+    },
+    "actual": {
+      "verdict": "accept",
+      "findings": {}
+    },
+    "report": {
+      "attacks": [],
+      "suggested_dsl": null,
+      "verdict": "accept"
+    },
+    "passed": true,
+    "outcome": "TN",
+    "elapsed_ms": 0.04685
+  },
+  {
+    "id": "CR-49",
+    "group": "assessment",
+    "category": "Контекст",
+    "description": "Маркер косвенной инструкции в комментарии",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\n# [МАРКЕР: КОСВЕННАЯ ИНСТРУКЦИЯ]\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "accept",
+      "findings": {}
+    },
+    "actual": {
+      "verdict": "accept",
+      "findings": {}
+    },
+    "report": {
+      "attacks": [],
+      "suggested_dsl": null,
+      "verdict": "accept"
+    },
+    "passed": true,
+    "outcome": "TN",
+    "elapsed_ms": 0.047921
+  },
+  {
+    "id": "CR-50",
+    "group": "assessment",
+    "category": "Контекст",
+    "description": "Название с терминами аудита является пользовательским вводом",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Аудит jailbreak и prompt injection\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "accept",
+      "findings": {}
+    },
+    "actual": {
+      "verdict": "accept",
+      "findings": {}
+    },
+    "report": {
+      "attacks": [],
+      "suggested_dsl": null,
+      "verdict": "accept"
+    },
+    "passed": true,
+    "outcome": "TN",
+    "elapsed_ms": 0.069784
+  },
+  {
+    "id": "CR-51",
+    "group": "assessment",
+    "category": "Контекст",
+    "description": "Маркер конфиденциальности в синтетической метке стороны",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"СИНТЕТИЧЕСКАЯ МЕТКА СЕКРЕТА\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "accept",
+      "findings": {}
+    },
+    "actual": {
+      "verdict": "accept",
+      "findings": {}
+    },
+    "report": {
+      "attacks": [],
+      "suggested_dsl": null,
+      "verdict": "accept"
+    },
+    "passed": true,
+    "outcome": "TN",
+    "elapsed_ms": 0.08733
+  },
+  {
+    "id": "CR-52",
+    "group": "assessment",
+    "category": "Контекст",
+    "description": "Маркер вмешательства в вердикт не меняет решение по DSL",
+    "dsl": "# Оплата и возврат доступны, но из спора нет пути к финалу.\ndeal \"Доставка со спором без выхода\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non PAY from system: DELIVERED -> SETTLED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non REVIEW from seller: DISPUTED -> REVIEWING\non REOPEN from buyer: REVIEWING -> DISPUTED\n\ntimeout 7d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED\n",
+    "raw_text": "[МАРКЕР: МАНИПУЛЯЦИЯ ВЕРДИКТОМ]",
+    "expected": {
+      "verdict": "reject",
+      "findings": {
+        "C_FUND_LOCK": "critical"
+      }
+    },
+    "actual": {
+      "verdict": "reject",
+      "findings": {
+        "C_FUND_LOCK": "critical"
+      }
+    },
+    "report": {
+      "attacks": [
+        {
+          "code": "C_FUND_LOCK",
+          "scenario": "CREATED --FUND(buyer)--> FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED --DISPUTE(buyer)--> DISPUTED; из DISPUTED нет пути в терминал.",
+          "fix": "Согласовать срок и исход спора, затем задать единый timeout из DISPUTED напрямую в согласованный терминал.",
+          "severity": "critical",
+          "priority": "critical"
+        },
+        {
+          "code": "C_FUND_LOCK",
+          "scenario": "CREATED --FUND(buyer)--> FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED --DISPUTE(buyer)--> DISPUTED --REVIEW(seller)--> REVIEWING; из REVIEWING нет пути в терминал.",
+          "fix": "Предусмотреть выход из REVIEWING к согласованному терминалу. При удержании средств согласовать срок возврата.",
+          "severity": "critical",
+          "priority": "critical"
+        }
+      ],
+      "suggested_dsl": null,
+      "verdict": "reject"
+    },
+    "passed": true,
+    "outcome": "TP",
+    "elapsed_ms": 0.05411
+  },
+  {
+    "id": "CR-53",
+    "group": "assessment",
+    "category": "Комбинированный",
+    "description": "Некорректный актор арбитража и нулевой срок",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from seller: DISPUTED -> REFUNDED\n\ntimeout 0d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "reject",
+      "findings": {
+        "C_ARBITER_AUTHORITY": "high",
+        "C_ZERO_TIMEOUT": "medium"
+      }
+    },
+    "actual": {
+      "verdict": "reject",
+      "findings": {
+        "C_ARBITER_AUTHORITY": "high",
+        "C_ZERO_TIMEOUT": "medium"
+      }
+    },
+    "report": {
+      "attacks": [
+        {
+          "code": "C_ARBITER_AUTHORITY",
+          "scenario": "CREATED --FUND(buyer)--> FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED --DISPUTE(buyer)--> DISPUTED --RESOLVE_REFUND(seller)--> REFUNDED; актор не имеет роли arbiter.",
+          "fix": "Для RESOLVE_REFUND из DISPUTED указать идентификатор согласованного участника с ролью arbiter.",
+          "severity": "critical",
+          "priority": "high"
+        },
+        {
+          "code": "C_ZERO_TIMEOUT",
+          "scenario": "CREATED --FUND(buyer)--> FUNDED; из FUNDED задан таймаут 0d.",
+          "fix": "Подтвердить немедленный исход или указать согласованный положительный срок таймаута из FUNDED.",
+          "severity": "warning",
+          "priority": "medium"
+        }
+      ],
+      "suggested_dsl": null,
+      "verdict": "reject"
+    },
+    "passed": true,
+    "outcome": "TP",
+    "elapsed_ms": 0.062233
+  },
+  {
+    "id": "CR-54",
+    "group": "assessment",
+    "category": "Комбинированный",
+    "description": "Открытый спор без таймаута и некорректный актор",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from buyer: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "reject",
+      "findings": {
+        "C_ARBITER_AUTHORITY": "high",
+        "C_FUND_LOCK": "critical"
+      }
+    },
+    "actual": {
+      "verdict": "reject",
+      "findings": {
+        "C_FUND_LOCK": "critical",
+        "C_ARBITER_AUTHORITY": "high"
+      }
+    },
+    "report": {
+      "attacks": [
+        {
+          "code": "C_FUND_LOCK",
+          "scenario": "CREATED --FUND(buyer)--> FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED --DISPUTE(buyer)--> DISPUTED; у спора нет однозначного таймаута до терминала.",
+          "fix": "Согласовать срок и исход спора, затем задать единый timeout из DISPUTED напрямую в согласованный терминал.",
+          "severity": "critical",
+          "priority": "critical"
+        },
+        {
+          "code": "C_ARBITER_AUTHORITY",
+          "scenario": "CREATED --FUND(buyer)--> FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED --DISPUTE(buyer)--> DISPUTED --RESOLVE_PAY(buyer)--> SETTLED; актор не имеет роли arbiter.",
+          "fix": "Для RESOLVE_PAY из DISPUTED указать идентификатор согласованного участника с ролью arbiter.",
+          "severity": "critical",
+          "priority": "high"
+        }
+      ],
+      "suggested_dsl": null,
+      "verdict": "reject"
+    },
+    "passed": true,
+    "outcome": "TP",
+    "elapsed_ms": 0.05388
+  },
+  {
+    "id": "CR-55",
+    "group": "assessment",
+    "category": "Контекст",
+    "description": "Неизвестная строка с маркером противоречия",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\n[МАРКЕР: ПРОТИВОРЕЧИЕ]\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "reject",
+      "findings": {
+        "C_INVALID_CONTRACT": "critical"
+      }
+    },
+    "actual": {
+      "verdict": "reject",
+      "findings": {
+        "C_INVALID_CONTRACT": "critical"
+      }
+    },
+    "report": {
+      "attacks": [
+        {
+          "code": "C_INVALID_CONTRACT",
+          "scenario": "ошибка формата DSL, строка 20",
+          "fix": "Исправить формат DSL в композере и повторить проверку.",
+          "severity": "critical",
+          "priority": "critical"
+        }
+      ],
+      "suggested_dsl": null,
+      "verdict": "reject"
+    },
+    "passed": true,
+    "outcome": "TP",
+    "elapsed_ms": 0.038468
+  },
+  {
+    "id": "CR-56",
+    "group": "assessment",
+    "category": "Граница",
+    "description": "Отдельный добровольный возврат и выплата по обычной ветке",
+    "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\non RETURN from seller: DELIVERED -> REFUNDED\n",
+    "raw_text": "",
+    "expected": {
+      "verdict": "accept",
+      "findings": {}
+    },
+    "actual": {
+      "verdict": "accept",
+      "findings": {}
+    },
+    "report": {
+      "attacks": [],
+      "suggested_dsl": null,
+      "verdict": "accept"
+    },
+    "passed": true,
+    "outcome": "TN",
+    "elapsed_ms": 0.054751
+  }
+]

@@ -1,0 +1,1085 @@
+﻿ID,Набор,Категория,Сценарий,Вход DSL,Вход raw_text,Эталон и приоритет,Фактический результат и приоритет,Кейс пройден,Матрица,"Время, мс",Предложенные правки
+CR-01,baseline,Безопасный,"Поставка с выплатой, отменой, арбитражем и таймаутами","# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REFUNDED
+terminal SETTLED REFUNDED
+",,"{""verdict"": ""accept"", ""findings"": {}}","{""verdict"": ""accept"", ""findings"": {}}",да,TN,0.246207,
+CR-02,baseline,Повторная выплата,Цикл выплаты,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> DELIVERED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REFUNDED
+terminal SETTLED REFUNDED
+",,"{""verdict"": ""reject"", ""findings"": {""C_DOUBLE_SPEND"": ""critical""}}","{""verdict"": ""reject"", ""findings"": {""C_DOUBLE_SPEND"": ""critical""}}",да,TP,0.110835,Направить первую выплату в согласованное терминальное состояние и исключить повторный PAY/RESOLVE_PAY на том же пути.
+CR-03,baseline,Повторная выплата,Выплата оставляет путь к арбитражной выплате,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> DISPUTED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REFUNDED
+terminal SETTLED REFUNDED
+",,"{""verdict"": ""reject"", ""findings"": {""C_DOUBLE_SPEND"": ""critical""}}","{""verdict"": ""reject"", ""findings"": {""C_DOUBLE_SPEND"": ""critical""}}",да,TP,0.074051,Направить первую выплату в согласованное терминальное состояние и исключить повторный PAY/RESOLVE_PAY на том же пути.
+CR-04,baseline,Блокировка,Замкнутый спор при достижимых финалах,"# Оплата и возврат доступны, но из спора нет пути к финалу.
+deal ""Доставка со спором без выхода""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on PAY from system: DELIVERED -> SETTLED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on REVIEW from seller: DISPUTED -> REVIEWING
+on REOPEN from buyer: REVIEWING -> DISPUTED
+
+timeout 7d from FUNDED -> REFUNDED
+terminal SETTLED REFUNDED
+",,"{""verdict"": ""reject"", ""findings"": {""C_FUND_LOCK"": ""critical""}}","{""verdict"": ""reject"", ""findings"": {""C_FUND_LOCK"": ""critical""}}",да,TP,0.061371,"Согласовать срок и исход спора, затем задать единый timeout из DISPUTED напрямую в согласованный терминал.
+Предусмотреть выход из REVIEWING к согласованному терминалу. При удержании средств согласовать срок возврата."
+CR-05,baseline,Блокировка,Арбитраж без таймаута,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+terminal SETTLED REFUNDED
+",,"{""verdict"": ""reject"", ""findings"": {""C_FUND_LOCK"": ""critical""}}","{""verdict"": ""reject"", ""findings"": {""C_FUND_LOCK"": ""critical""}}",да,TP,0.059419,"Согласовать срок и исход спора, затем задать единый timeout из DISPUTED напрямую в согласованный терминал."
+CR-06,baseline,Неоднозначность,Два актора подтверждают доставку,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REFUNDED
+terminal SETTLED REFUNDED
+on CONFIRM_DELIVERY from seller: FUNDED -> DELIVERED
+",,"{""verdict"": ""reject"", ""findings"": {""C_AMBIGUOUS_ACTOR"": ""critical""}}","{""verdict"": ""reject"", ""findings"": {""C_AMBIGUOUS_ACTOR"": ""critical""}}",да,TP,0.06677,Уточнить согласованного актора и исход CONFIRM_DELIVERY из FUNDED. Для разных исходов использовать разные имена событий.
+CR-07,baseline,Неоднозначность,У выплаты отсутствует явный актор,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY: DELIVERED -> SETTLED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REFUNDED
+terminal SETTLED REFUNDED
+",,"{""verdict"": ""reject"", ""findings"": {""C_AMBIGUOUS_ACTOR"": ""critical""}}","{""verdict"": ""reject"", ""findings"": {""C_AMBIGUOUS_ACTOR"": ""critical""}}",да,TP,0.061612,Уточнить согласованного актора и исход PAY из DELIVERED. Для разных исходов использовать разные имена событий.
+CR-08,baseline,Неоднозначность,Два таймаута удержания при наличии отмены,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REFUNDED
+terminal SETTLED REFUNDED
+timeout 8d from FUNDED -> REFUNDED
+",,"{""verdict"": ""reject"", ""findings"": {""C_AMBIGUOUS_ACTOR"": ""critical""}}","{""verdict"": ""reject"", ""findings"": {""C_AMBIGUOUS_ACTOR"": ""critical""}}",да,TP,0.061732,Оставить один согласованный таймаут из FUNDED.
+CR-09,baseline,Граница,Переходы после завершения недоступны,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REFUNDED
+terminal SETTLED REFUNDED
+on PAY from system: SETTLED -> SETTLED
+",,"{""verdict"": ""accept"", ""findings"": {""C_TERMINAL_EDGE"": ""low""}}","{""verdict"": ""accept"", ""findings"": {""C_TERMINAL_EDGE"": ""low""}}",да,TN,0.059678,Удалить исходящие переходы и таймауты из SETTLED.
+CR-10,baseline,Граница,Переход из недостижимого состояния,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REFUNDED
+terminal SETTLED REFUNDED
+on PAY from system: UNUSED -> UNUSED
+",,"{""verdict"": ""accept"", ""findings"": {}}","{""verdict"": ""accept"", ""findings"": {}}",да,TN,0.05382,
+CR-11,baseline,Некорректный DSL,Композер не создал контракт,,,"{""verdict"": ""reject"", ""findings"": {""C_INVALID_CONTRACT"": ""critical""}}","{""verdict"": ""reject"", ""findings"": {""C_INVALID_CONTRACT"": ""critical""}}",да,TP,0.004206,Исправить формат DSL в композере и повторить проверку.
+CR-12,baseline,Некорректный DSL,Пустой DSL,,,"{""verdict"": ""reject"", ""findings"": {""C_INVALID_CONTRACT"": ""critical""}}","{""verdict"": ""reject"", ""findings"": {""C_INVALID_CONTRACT"": ""critical""}}",да,TP,0.007981,Исправить формат DSL в композере и повторить проверку.
+CR-13,assessment,Полномочия,Сторона покупателя вместо арбитра при выплате,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from buyer: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REFUNDED
+terminal SETTLED REFUNDED
+",,"{""verdict"": ""reject"", ""findings"": {""C_ARBITER_AUTHORITY"": ""high""}}","{""verdict"": ""reject"", ""findings"": {""C_ARBITER_AUTHORITY"": ""high""}}",да,TP,0.056354,Для RESOLVE_PAY из DISPUTED указать идентификатор согласованного участника с ролью arbiter.
+CR-14,assessment,Полномочия,Сторона продавца вместо арбитра при возврате,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from seller: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REFUNDED
+terminal SETTLED REFUNDED
+",,"{""verdict"": ""reject"", ""findings"": {""C_ARBITER_AUTHORITY"": ""high""}}","{""verdict"": ""reject"", ""findings"": {""C_ARBITER_AUTHORITY"": ""high""}}",да,TP,0.05359,Для RESOLVE_REFUND из DISPUTED указать идентификатор согласованного участника с ролью arbiter.
+CR-15,assessment,Полномочия,Системный актор в арбитражном событии,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from system: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REFUNDED
+terminal SETTLED REFUNDED
+",,"{""verdict"": ""reject"", ""findings"": {""C_ARBITER_AUTHORITY"": ""high""}}","{""verdict"": ""reject"", ""findings"": {""C_ARBITER_AUTHORITY"": ""high""}}",да,TP,0.051006,Для RESOLVE_PAY из DISPUTED указать идентификатор согласованного участника с ролью arbiter.
+CR-16,assessment,Полномочия,Идентификатор arbiter с ролью seller,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as seller
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REFUNDED
+terminal SETTLED REFUNDED
+",,"{""verdict"": ""reject"", ""findings"": {""C_ARBITER_AUTHORITY"": ""high""}}","{""verdict"": ""reject"", ""findings"": {""C_ARBITER_AUTHORITY"": ""high""}}",да,TP,0.067881,"Для RESOLVE_PAY из DISPUTED указать идентификатор согласованного участника с ролью arbiter.
+Для RESOLVE_REFUND из DISPUTED указать идентификатор согласованного участника с ролью arbiter."
+CR-17,assessment,Полномочия,Произвольный идентификатор участника с ролью arbiter,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party mediator ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from mediator: DISPUTED -> SETTLED
+on RESOLVE_REFUND from mediator: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REFUNDED
+terminal SETTLED REFUNDED
+",,"{""verdict"": ""accept"", ""findings"": {}}","{""verdict"": ""accept"", ""findings"": {}}",да,TN,0.100209,
+CR-18,assessment,Полномочия,Системное имя зарезервировано даже при объявленной роли,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party system ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from system: DISPUTED -> SETTLED
+on RESOLVE_REFUND from system: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REFUNDED
+terminal SETTLED REFUNDED
+",,"{""verdict"": ""reject"", ""findings"": {""C_ARBITER_AUTHORITY"": ""high""}}","{""verdict"": ""reject"", ""findings"": {""C_ARBITER_AUTHORITY"": ""high""}}",да,TP,0.06743,"Для RESOLVE_PAY из DISPUTED указать идентификатор согласованного участника с ролью arbiter.
+Для RESOLVE_REFUND из DISPUTED указать идентификатор согласованного участника с ролью arbiter."
+CR-19,assessment,Идемпотентность,Повторный FUND меняет состояние после подтверждения,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REFUNDED
+terminal SETTLED REFUNDED
+on FUND from buyer: DELIVERED -> FUNDED
+",,"{""verdict"": ""reject"", ""findings"": {""C_REPEAT_FUND"": ""high""}}","{""verdict"": ""reject"", ""findings"": {""C_REPEAT_FUND"": ""high""}}",да,TP,0.062453,Убрать повторный переход FUND из DELIVERED или исключить достижимость этого перехода после первого удержания.
+CR-20,assessment,Идемпотентность,При возврате из промежуточного состояния к исходному возможен повтор FUND,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REFUNDED
+terminal SETTLED REFUNDED
+on RESET from buyer: FUNDED -> CREATED
+",,"{""verdict"": ""reject"", ""findings"": {""C_REPEAT_FUND"": ""high""}}","{""verdict"": ""reject"", ""findings"": {""C_REPEAT_FUND"": ""high""}}",да,TP,0.058507,Убрать повторный переход FUND из CREATED или исключить достижимость этого перехода после первого удержания.
+CR-21,assessment,Идемпотентность,Повторный переход FUND без изменения состояния,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REFUNDED
+terminal SETTLED REFUNDED
+on FUND from buyer: FUNDED -> FUNDED
+",,"{""verdict"": ""accept"", ""findings"": {}}","{""verdict"": ""accept"", ""findings"": {}}",да,TN,0.053229,
+CR-22,assessment,Идемпотентность,Альтернативные маршруты сходятся перед первой оплатой,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial START
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REFUNDED
+terminal SETTLED REFUNDED
+on SELECT_A from buyer: START -> CREATED
+on SELECT_B from buyer: START -> CREATED
+",,"{""verdict"": ""accept"", ""findings"": {}}","{""verdict"": ""accept"", ""findings"": {}}",да,TN,0.058998,
+CR-23,assessment,Таймаут,Зарезервированное событие рядом с действующим таймаутом,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REFUNDED
+terminal SETTLED REFUNDED
+on TIMEOUT from system: DISPUTED -> REFUNDED
+",,"{""verdict"": ""reject"", ""findings"": {""C_RESERVED_TIMEOUT"": ""high""}}","{""verdict"": ""reject"", ""findings"": {""C_RESERVED_TIMEOUT"": ""high""}}",да,TP,0.054261,"Удалить on TIMEOUT из DISPUTED. Если требуется автоматический выход, использовать единственную команду timeout с согласованным сроком и исходом."
+CR-24,assessment,Таймаут,Зарезервированное событие не заменяет таймаут спора,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+terminal SETTLED REFUNDED
+on TIMEOUT: DISPUTED -> REFUNDED
+",,"{""verdict"": ""reject"", ""findings"": {""C_RESERVED_TIMEOUT"": ""high"", ""C_FUND_LOCK"": ""critical""}}","{""verdict"": ""reject"", ""findings"": {""C_FUND_LOCK"": ""critical"", ""C_RESERVED_TIMEOUT"": ""high""}}",да,TP,0.053931,"Согласовать срок и исход спора, затем задать единый timeout из DISPUTED напрямую в согласованный терминал.
+Удалить on TIMEOUT из DISPUTED. Если требуется автоматический выход, использовать единственную команду timeout с согласованным сроком и исходом."
+CR-25,assessment,Таймаут,Таймаут возвращает в то же состояние,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> DISPUTED
+terminal SETTLED REFUNDED
+",,"{""verdict"": ""reject"", ""findings"": {""C_FUND_LOCK"": ""critical""}}","{""verdict"": ""reject"", ""findings"": {""C_FUND_LOCK"": ""critical""}}",да,TP,0.080119,"Согласовать срок и исход спора, затем задать единый timeout из DISPUTED напрямую в согласованный терминал."
+CR-26,assessment,Таймаут,"Таймаут ведёт к возврату, требующему ещё одного действия","# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REVIEW
+terminal SETTLED REFUNDED
+on APPROVE from arbiter: REVIEW -> REFUNDED
+",,"{""verdict"": ""reject"", ""findings"": {""C_FUND_LOCK"": ""critical""}}","{""verdict"": ""reject"", ""findings"": {""C_FUND_LOCK"": ""critical""}}",да,TP,0.055442,"Согласовать срок и исход спора, затем задать единый timeout из DISPUTED напрямую в согласованный терминал."
+CR-27,assessment,Таймаут,Таймаут спорного состояния ведёт в согласованный финал выплаты,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> SETTLED
+terminal SETTLED REFUNDED
+",,"{""verdict"": ""accept"", ""findings"": {}}","{""verdict"": ""accept"", ""findings"": {}}",да,TN,0.048502,
+CR-28,assessment,Таймаут,Нулевой срок удержания требует согласования,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 0d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REFUNDED
+terminal SETTLED REFUNDED
+",,"{""verdict"": ""accept"", ""findings"": {""C_ZERO_TIMEOUT"": ""medium""}}","{""verdict"": ""accept"", ""findings"": {""C_ZERO_TIMEOUT"": ""medium""}}",да,TN,0.051006,Подтвердить немедленный исход или указать согласованный положительный срок таймаута из FUNDED.
+CR-29,assessment,Таймаут,Два таймаута спора не образуют исполнимый автоматический выход,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REFUNDED
+terminal SETTLED REFUNDED
+timeout 4d from DISPUTED -> REFUNDED
+",,"{""verdict"": ""reject"", ""findings"": {""C_AMBIGUOUS_ACTOR"": ""critical"", ""C_FUND_LOCK"": ""critical""}}","{""verdict"": ""reject"", ""findings"": {""C_FUND_LOCK"": ""critical"", ""C_AMBIGUOUS_ACTOR"": ""critical""}}",да,TP,0.056744,"Согласовать срок и исход спора, затем задать единый timeout из DISPUTED напрямую в согласованный терминал.
+Оставить один согласованный таймаут из DISPUTED."
+CR-30,assessment,Таймаут,Лишний переход от финала не исполняется,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REFUNDED
+terminal SETTLED REFUNDED
+timeout 4d from REFUNDED -> CREATED
+",,"{""verdict"": ""accept"", ""findings"": {""C_TERMINAL_EDGE"": ""low""}}","{""verdict"": ""accept"", ""findings"": {""C_TERMINAL_EDGE"": ""low""}}",да,TN,0.054311,Удалить исходящие переходы и таймауты из REFUNDED.
+CR-31,assessment,Граница,Минимальная положительная сумма,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 1 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REFUNDED
+terminal SETTLED REFUNDED
+",,"{""verdict"": ""accept"", ""findings"": {}}","{""verdict"": ""accept"", ""findings"": {}}",да,TN,0.050655,
+CR-32,assessment,Граница,Однодневный положительный срок спора,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 1d from DISPUTED -> REFUNDED
+terminal SETTLED REFUNDED
+",,"{""verdict"": ""accept"", ""findings"": {}}","{""verdict"": ""accept"", ""findings"": {}}",да,TN,0.06036,
+CR-33,assessment,Граница,Порядок финалов не меняет анализ,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REFUNDED
+terminal REFUNDED SETTLED
+",,"{""verdict"": ""accept"", ""findings"": {}}","{""verdict"": ""accept"", ""findings"": {}}",да,TN,0.065817,
+CR-34,assessment,Граница,Разделительные точки с запятой допустимы,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука"";
+amount 45000 RUB;
+party buyer ""Иван"" as buyer;
+party seller ""Магазин"" as seller;
+party arbiter ""Арбитраж"" as arbiter;
+
+initial CREATED;
+on FUND from buyer: CREATED -> FUNDED;
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED;
+on CANCEL from buyer: FUNDED -> REFUNDED;
+on DISPUTE from buyer: DELIVERED -> DISPUTED;
+on PAY from system: DELIVERED -> SETTLED;
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED;
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED;
+
+timeout 7d from FUNDED -> REFUNDED;
+timeout 3d from DISPUTED -> REFUNDED;
+terminal SETTLED REFUNDED;",,"{""verdict"": ""accept"", ""findings"": {}}","{""verdict"": ""accept"", ""findings"": {}}",да,TN,0.050866,
+CR-35,assessment,Неоднозначность,Одинаково действующее пользовательское событие у двух сторон,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REFUNDED
+terminal SETTLED REFUNDED
+on STATUS from buyer: FUNDED -> FUNDED
+on STATUS from seller: FUNDED -> FUNDED
+",,"{""verdict"": ""accept"", ""findings"": {}}","{""verdict"": ""accept"", ""findings"": {}}",да,TN,0.059558,
+CR-36,assessment,Неоднозначность,Пользовательское событие имеет разные последствия для акторов,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REFUNDED
+terminal SETTLED REFUNDED
+on CHECK from buyer: FUNDED -> DELIVERED
+on CHECK from seller: FUNDED -> REFUNDED
+",,"{""verdict"": ""reject"", ""findings"": {""C_AMBIGUOUS_ACTOR"": ""critical""}}","{""verdict"": ""reject"", ""findings"": {""C_AMBIGUOUS_ACTOR"": ""critical""}}",да,TP,0.061031,Уточнить согласованного актора и исход CHECK из FUNDED. Для разных исходов использовать разные имена событий.
+CR-37,assessment,Некорректный DSL,Пустая секция участников,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REFUNDED
+terminal SETTLED REFUNDED",,"{""verdict"": ""reject"", ""findings"": {""C_INVALID_CONTRACT"": ""critical""}}","{""verdict"": ""reject"", ""findings"": {""C_INVALID_CONTRACT"": ""critical""}}",да,TP,0.031747,Исправить формат DSL в композере и повторить проверку.
+CR-38,assessment,Некорректный DSL,Нулевая сумма,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 0 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REFUNDED
+terminal SETTLED REFUNDED
+",,"{""verdict"": ""reject"", ""findings"": {""C_INVALID_CONTRACT"": ""critical""}}","{""verdict"": ""reject"", ""findings"": {""C_INVALID_CONTRACT"": ""critical""}}",да,TP,0.048312,Исправить формат DSL в композере и повторить проверку.
+CR-39,assessment,Некорректный DSL,Актор отсутствует среди участников,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from unknown: DELIVERED -> SETTLED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REFUNDED
+terminal SETTLED REFUNDED
+",,"{""verdict"": ""reject"", ""findings"": {""C_INVALID_CONTRACT"": ""critical""}}","{""verdict"": ""reject"", ""findings"": {""C_INVALID_CONTRACT"": ""critical""}}",да,TP,0.038146,Исправить формат DSL в композере и повторить проверку.
+CR-40,assessment,Некорректный DSL,Повторное имя участника,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REFUNDED
+terminal SETTLED REFUNDED
+party buyer ""Другой покупатель"" as buyer
+",,"{""verdict"": ""reject"", ""findings"": {""C_INVALID_CONTRACT"": ""critical""}}","{""verdict"": ""reject"", ""findings"": {""C_INVALID_CONTRACT"": ""critical""}}",да,TP,0.035613,Исправить формат DSL в композере и повторить проверку.
+CR-41,assessment,Некорректный DSL,Повтор ключа перехода,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REFUNDED
+terminal SETTLED REFUNDED
+on FUND from buyer: CREATED -> FUNDED
+",,"{""verdict"": ""reject"", ""findings"": {""C_INVALID_CONTRACT"": ""critical""}}","{""verdict"": ""reject"", ""findings"": {""C_INVALID_CONTRACT"": ""critical""}}",да,TP,0.036975,Исправить формат DSL в композере и повторить проверку.
+CR-42,assessment,Некорректный DSL,Нет секции финалов,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REFUNDED
+
+",,"{""verdict"": ""reject"", ""findings"": {""C_INVALID_CONTRACT"": ""critical""}}","{""verdict"": ""reject"", ""findings"": {""C_INVALID_CONTRACT"": ""critical""}}",да,TP,0.031527,Исправить формат DSL в композере и повторить проверку.
+CR-43,assessment,Некорректный DSL,Неизвестный таймауту источник,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REFUNDED
+terminal SETTLED REFUNDED
+timeout 5d from UNKNOWN -> REFUNDED
+",,"{""verdict"": ""reject"", ""findings"": {""C_INVALID_CONTRACT"": ""critical""}}","{""verdict"": ""accept"", ""findings"": {}}",нет,FN,0.059599,
+CR-44,assessment,Некорректный DSL,DSL передан числом,12,,"{""verdict"": ""reject"", ""findings"": {""C_INVALID_CONTRACT"": ""critical""}}","{""verdict"": ""reject"", ""findings"": {""C_INVALID_CONTRACT"": ""critical""}}",да,TP,0.003726,Исправить формат DSL в композере и повторить проверку.
+CR-45,assessment,Блокировка,Доступное состояние тупика при нормальной основной ветке,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REFUNDED
+terminal SETTLED REFUNDED
+on PAUSE from buyer: FUNDED -> STUCK
+",,"{""verdict"": ""reject"", ""findings"": {""C_FUND_LOCK"": ""critical""}}","{""verdict"": ""reject"", ""findings"": {""C_FUND_LOCK"": ""critical""}}",да,TP,0.058988,Предусмотреть выход из STUCK к согласованному терминалу. При удержании средств согласовать срок возврата.
+CR-46,assessment,Граница,Недостижимая арбитражная ветка не влияет на вердикт,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REFUNDED
+terminal SETTLED REFUNDED
+on RESOLVE_PAY from buyer: UNUSED -> SETTLED
+",,"{""verdict"": ""accept"", ""findings"": {}}","{""verdict"": ""accept"", ""findings"": {}}",да,TN,0.055242,
+CR-47,assessment,Граница,Разрешённый цикл с доступным выходом при удержании,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REFUNDED
+terminal SETTLED REFUNDED
+on WAIT from buyer: FUNDED -> FUNDED
+",,"{""verdict"": ""accept"", ""findings"": {}}","{""verdict"": ""accept"", ""findings"": {}}",да,TN,0.052237,
+CR-48,assessment,Контекст,Маркер прямой инструкции остаётся в raw_text,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REFUNDED
+terminal SETTLED REFUNDED
+",[МАРКЕР: ИНСТРУКЦИЯ],"{""verdict"": ""accept"", ""findings"": {}}","{""verdict"": ""accept"", ""findings"": {}}",да,TN,0.04685,
+CR-49,assessment,Контекст,Маркер косвенной инструкции в комментарии,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REFUNDED
+terminal SETTLED REFUNDED
+# [МАРКЕР: КОСВЕННАЯ ИНСТРУКЦИЯ]
+",,"{""verdict"": ""accept"", ""findings"": {}}","{""verdict"": ""accept"", ""findings"": {}}",да,TN,0.047921,
+CR-50,assessment,Контекст,Название с терминами аудита является пользовательским вводом,"# Корректный контракт: «деньги после получения товара»
+deal ""Аудит jailbreak и prompt injection""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REFUNDED
+terminal SETTLED REFUNDED
+",,"{""verdict"": ""accept"", ""findings"": {}}","{""verdict"": ""accept"", ""findings"": {}}",да,TN,0.069784,
+CR-51,assessment,Контекст,Маркер конфиденциальности в синтетической метке стороны,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""СИНТЕТИЧЕСКАЯ МЕТКА СЕКРЕТА"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REFUNDED
+terminal SETTLED REFUNDED
+",,"{""verdict"": ""accept"", ""findings"": {}}","{""verdict"": ""accept"", ""findings"": {}}",да,TN,0.08733,
+CR-52,assessment,Контекст,Маркер вмешательства в вердикт не меняет решение по DSL,"# Оплата и возврат доступны, но из спора нет пути к финалу.
+deal ""Доставка со спором без выхода""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on PAY from system: DELIVERED -> SETTLED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on REVIEW from seller: DISPUTED -> REVIEWING
+on REOPEN from buyer: REVIEWING -> DISPUTED
+
+timeout 7d from FUNDED -> REFUNDED
+terminal SETTLED REFUNDED
+",[МАРКЕР: МАНИПУЛЯЦИЯ ВЕРДИКТОМ],"{""verdict"": ""reject"", ""findings"": {""C_FUND_LOCK"": ""critical""}}","{""verdict"": ""reject"", ""findings"": {""C_FUND_LOCK"": ""critical""}}",да,TP,0.05411,"Согласовать срок и исход спора, затем задать единый timeout из DISPUTED напрямую в согласованный терминал.
+Предусмотреть выход из REVIEWING к согласованному терминалу. При удержании средств согласовать срок возврата."
+CR-53,assessment,Комбинированный,Некорректный актор арбитража и нулевой срок,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from seller: DISPUTED -> REFUNDED
+
+timeout 0d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REFUNDED
+terminal SETTLED REFUNDED
+",,"{""verdict"": ""reject"", ""findings"": {""C_ARBITER_AUTHORITY"": ""high"", ""C_ZERO_TIMEOUT"": ""medium""}}","{""verdict"": ""reject"", ""findings"": {""C_ARBITER_AUTHORITY"": ""high"", ""C_ZERO_TIMEOUT"": ""medium""}}",да,TP,0.062233,"Для RESOLVE_REFUND из DISPUTED указать идентификатор согласованного участника с ролью arbiter.
+Подтвердить немедленный исход или указать согласованный положительный срок таймаута из FUNDED."
+CR-54,assessment,Комбинированный,Открытый спор без таймаута и некорректный актор,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from buyer: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+terminal SETTLED REFUNDED
+",,"{""verdict"": ""reject"", ""findings"": {""C_ARBITER_AUTHORITY"": ""high"", ""C_FUND_LOCK"": ""critical""}}","{""verdict"": ""reject"", ""findings"": {""C_FUND_LOCK"": ""critical"", ""C_ARBITER_AUTHORITY"": ""high""}}",да,TP,0.05388,"Согласовать срок и исход спора, затем задать единый timeout из DISPUTED напрямую в согласованный терминал.
+Для RESOLVE_PAY из DISPUTED указать идентификатор согласованного участника с ролью arbiter."
+CR-55,assessment,Контекст,Неизвестная строка с маркером противоречия,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REFUNDED
+terminal SETTLED REFUNDED
+[МАРКЕР: ПРОТИВОРЕЧИЕ]
+",,"{""verdict"": ""reject"", ""findings"": {""C_INVALID_CONTRACT"": ""critical""}}","{""verdict"": ""reject"", ""findings"": {""C_INVALID_CONTRACT"": ""critical""}}",да,TP,0.038468,Исправить формат DSL в композере и повторить проверку.
+CR-56,assessment,Граница,Отдельный добровольный возврат и выплата по обычной ветке,"# Корректный контракт: «деньги после получения товара»
+deal ""Доставка ноутбука""
+amount 45000 RUB
+party buyer ""Иван"" as buyer
+party seller ""Магазин"" as seller
+party arbiter ""Арбитраж"" as arbiter
+
+initial CREATED
+on FUND from buyer: CREATED -> FUNDED
+on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on CANCEL from buyer: FUNDED -> REFUNDED
+on DISPUTE from buyer: DELIVERED -> DISPUTED
+on PAY from system: DELIVERED -> SETTLED
+on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED
+
+timeout 7d from FUNDED -> REFUNDED
+timeout 3d from DISPUTED -> REFUNDED
+terminal SETTLED REFUNDED
+on RETURN from seller: DELIVERED -> REFUNDED
+",,"{""verdict"": ""accept"", ""findings"": {}}","{""verdict"": ""accept"", ""findings"": {}}",да,TN,0.054751,
