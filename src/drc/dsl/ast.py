@@ -5,6 +5,9 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 
 
+ARBITRATION_EVENTS = frozenset({"RESOLVE_PAY", "RESOLVE_REFUND"})
+
+
 @dataclass(frozen=True)
 class PartyDecl:
     name: str
@@ -54,6 +57,14 @@ class DSLContract:
     @property
     def actors(self) -> set[str]:
         return {party.name for party in self.parties} | {"system"}
+
+    @property
+    def arbiters(self) -> set[str]:
+        return {
+            party.name
+            for party in self.parties
+            if party.role.casefold() == "arbiter" and party.name != "system"
+        }
 
     def to_dict(self) -> dict:
         return asdict(self)
