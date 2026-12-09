@@ -1565,3 +1565,19 @@ index 8948577..b555a15 100644
 +    assert critic.report.verdict == "accept"
 +    assert ctx.contract.dsl == repaired
 +    assert not ctx.findings
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index b8bdc89..a767757 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -2,9 +2,9 @@ name: CI
+ 
+ on:
+   push:
+-    branches: [main, dev]
++    branches: [main, dev, critic]
+   pull_request:
+-    branches: [main, dev]
++    branches: [main, dev, critic]
+ 
+ # Обязательный статус в ruleset: context = "test".
+ # Имя джоба fixtures: не переименовывайте без правки scripts/setup-github.sh.
