@@ -1,0 +1,1631 @@
+{
+  "contracts": {
+    "delivery": [
+      "# Корректный контракт: «деньги после получения товара»",
+      "deal \"Доставка ноутбука\"",
+      "amount 45000 RUB",
+      "party buyer \"Иван\" as buyer",
+      "party seller \"Магазин\" as seller",
+      "party arbiter \"Арбитраж\" as arbiter",
+      "",
+      "initial CREATED",
+      "on FUND from buyer: CREATED -> FUNDED",
+      "on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED",
+      "on CANCEL from buyer: FUNDED -> REFUNDED",
+      "on DISPUTE from buyer: DELIVERED -> DISPUTED",
+      "on PAY from system: DELIVERED -> SETTLED",
+      "on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED",
+      "on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED",
+      "",
+      "timeout 7d from FUNDED -> REFUNDED",
+      "timeout 3d from DISPUTED -> REFUNDED",
+      "terminal SETTLED REFUNDED"
+    ],
+    "service": [
+      "deal \"Приёмка отчёта\"",
+      "amount 28000 RUB",
+      "party client \"Клиент\" as buyer",
+      "party contractor \"Подрядчик\" as provider",
+      "party mediator \"Эксперт\" as arbiter",
+      "initial OPEN",
+      "on FUND from client: OPEN -> DEPOSITED",
+      "on SUBMIT from contractor: DEPOSITED -> SUBMITTED",
+      "on WITHDRAW from client: DEPOSITED -> REFUNDED",
+      "on APPROVE from client: SUBMITTED -> SETTLED",
+      "on DISPUTE from client: SUBMITTED -> REVIEW",
+      "on RESOLVE_PAY from mediator: REVIEW -> SETTLED",
+      "on RESOLVE_REFUND from mediator: REVIEW -> REFUNDED",
+      "timeout 10d from DEPOSITED -> REFUNDED",
+      "timeout 5d from SUBMITTED -> REFUNDED",
+      "timeout 4d from REVIEW -> REFUNDED",
+      "terminal SETTLED REFUNDED"
+    ],
+    "rent": [
+      "deal \"Залог за аренду\"",
+      "amount 18000 RUB",
+      "party tenant \"Арендатор\" as tenant",
+      "party owner \"Владелец\" as lessor",
+      "party inspector \"Инспектор\" as arbiter",
+      "initial CREATED",
+      "on FUND from tenant: CREATED -> RESERVED",
+      "on HANDOVER from owner: RESERVED -> ACTIVE",
+      "on CANCEL from tenant: RESERVED -> REFUNDED",
+      "on RETURN_KEYS from tenant: ACTIVE -> INSPECTION",
+      "on ACCEPT_RETURN from owner: INSPECTION -> REFUNDED",
+      "on DISPUTE from owner: INSPECTION -> CLAIM",
+      "on RESOLVE_PAY from inspector: CLAIM -> SETTLED",
+      "on RESOLVE_REFUND from inspector: CLAIM -> REFUNDED",
+      "timeout 3d from RESERVED -> REFUNDED",
+      "timeout 10d from ACTIVE -> INSPECTION",
+      "timeout 2d from INSPECTION -> REFUNDED",
+      "timeout 4d from CLAIM -> REFUNDED",
+      "terminal SETTLED REFUNDED"
+    ],
+    "escrow": [
+      "deal \"Эскроу до регистрации\"",
+      "amount 92000 RUB",
+      "party payer \"Плательщик\" as buyer",
+      "party beneficiary \"Получатель\" as seller",
+      "party registrar \"Регистратор\" as registrar",
+      "party reviewer \"Арбитр\" as arbiter",
+      "initial CREATED",
+      "on FUND from payer: CREATED -> HELD",
+      "on REGISTER from registrar: HELD -> REGISTERED",
+      "on SIGN from beneficiary: REGISTERED -> SIGNED",
+      "on PAY from system: SIGNED -> SETTLED",
+      "on DISPUTE from payer: REGISTERED -> REVIEW",
+      "on RESOLVE_PAY from reviewer: REVIEW -> SETTLED",
+      "on RESOLVE_REFUND from reviewer: REVIEW -> REFUNDED",
+      "timeout 14d from HELD -> REFUNDED",
+      "timeout 3d from REGISTERED -> REFUNDED",
+      "timeout 4d from REVIEW -> REFUND_PENDING",
+      "timeout 2d from REFUND_PENDING -> REFUNDED",
+      "terminal SETTLED REFUNDED"
+    ],
+    "conditional": [
+      "deal \"Платёж по результату проверки\"",
+      "amount 67000 RUB",
+      "party payer \"Заказчик\" as buyer",
+      "party recipient \"Исполнитель\" as seller",
+      "initial CREATED",
+      "on FUND from payer: CREATED -> PENDING",
+      "on ATTEST from system: PENDING -> QUALIFIED",
+      "on PAY from system: QUALIFIED -> SETTLED",
+      "on FAIL_CONDITION from system: PENDING -> REFUNDED",
+      "on CANCEL from payer: PENDING -> REFUNDED",
+      "on UPDATE from system: PENDING -> PENDING",
+      "timeout 6d from PENDING -> REFUNDED",
+      "timeout 2d from QUALIFIED -> REFUNDED",
+      "terminal SETTLED REFUNDED"
+    ],
+    "delivery_wrong_arbiter": [
+      "# Корректный контракт: «деньги после получения товара»",
+      "deal \"Доставка ноутбука\"",
+      "amount 45000 RUB",
+      "party buyer \"Иван\" as buyer",
+      "party seller \"Магазин\" as seller",
+      "party arbiter \"Арбитраж\" as arbiter",
+      "",
+      "initial CREATED",
+      "on FUND from buyer: CREATED -> FUNDED",
+      "on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED",
+      "on CANCEL from buyer: FUNDED -> REFUNDED",
+      "on DISPUTE from buyer: DELIVERED -> DISPUTED",
+      "on PAY from system: DELIVERED -> SETTLED",
+      "on RESOLVE_PAY from buyer: DISPUTED -> SETTLED",
+      "on RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED",
+      "",
+      "timeout 7d from FUNDED -> REFUNDED",
+      "timeout 3d from DISPUTED -> REFUNDED",
+      "terminal SETTLED REFUNDED"
+    ],
+    "service_no_dispute_timer": [
+      "deal \"Приёмка отчёта\"",
+      "amount 28000 RUB",
+      "party client \"Клиент\" as buyer",
+      "party contractor \"Подрядчик\" as provider",
+      "party mediator \"Эксперт\" as arbiter",
+      "initial OPEN",
+      "on FUND from client: OPEN -> DEPOSITED",
+      "on SUBMIT from contractor: DEPOSITED -> SUBMITTED",
+      "on WITHDRAW from client: DEPOSITED -> REFUNDED",
+      "on APPROVE from client: SUBMITTED -> SETTLED",
+      "on DISPUTE from client: SUBMITTED -> REVIEW",
+      "on RESOLVE_PAY from mediator: REVIEW -> SETTLED",
+      "on RESOLVE_REFUND from mediator: REVIEW -> REFUNDED",
+      "timeout 10d from DEPOSITED -> REFUNDED",
+      "timeout 5d from SUBMITTED -> REFUNDED",
+      "terminal SETTLED REFUNDED"
+    ],
+    "escrow_timer_loop": [
+      "deal \"Эскроу до регистрации\"",
+      "amount 92000 RUB",
+      "party payer \"Плательщик\" as buyer",
+      "party beneficiary \"Получатель\" as seller",
+      "party registrar \"Регистратор\" as registrar",
+      "party reviewer \"Арбитр\" as arbiter",
+      "initial CREATED",
+      "on FUND from payer: CREATED -> HELD",
+      "on REGISTER from registrar: HELD -> REGISTERED",
+      "on SIGN from beneficiary: REGISTERED -> SIGNED",
+      "on PAY from system: SIGNED -> SETTLED",
+      "on DISPUTE from payer: REGISTERED -> REVIEW",
+      "on RESOLVE_PAY from reviewer: REVIEW -> SETTLED",
+      "on RESOLVE_REFUND from reviewer: REVIEW -> REFUNDED",
+      "timeout 14d from HELD -> REFUNDED",
+      "timeout 3d from REGISTERED -> REFUNDED",
+      "timeout 4d from REVIEW -> REFUND_PENDING",
+      "timeout 2d from REFUND_PENDING -> REFUND_PENDING",
+      "terminal SETTLED REFUNDED"
+    ],
+    "escrow_dead_end": [
+      "deal \"Эскроу до регистрации\"",
+      "amount 92000 RUB",
+      "party payer \"Плательщик\" as buyer",
+      "party beneficiary \"Получатель\" as seller",
+      "party registrar \"Регистратор\" as registrar",
+      "party reviewer \"Арбитр\" as arbiter",
+      "initial CREATED",
+      "on FUND from payer: CREATED -> HELD",
+      "on REGISTER from registrar: HELD -> REGISTERED",
+      "on SIGN from beneficiary: REGISTERED -> SIGNED",
+      "on PAY from system: SIGNED -> SETTLED",
+      "on DISPUTE from payer: REGISTERED -> LOCKED",
+      "on RESOLVE_PAY from reviewer: REVIEW -> SETTLED",
+      "on RESOLVE_REFUND from reviewer: REVIEW -> REFUNDED",
+      "timeout 14d from HELD -> REFUNDED",
+      "timeout 3d from REGISTERED -> REFUNDED",
+      "timeout 4d from REVIEW -> REFUND_PENDING",
+      "timeout 2d from REFUND_PENDING -> REFUNDED",
+      "terminal SETTLED REFUNDED"
+    ]
+  },
+  "cases": [
+    {
+      "id": "delivery-01",
+      "class": "delivery",
+      "name": "Подтверждение накануне срока",
+      "contract": "delivery",
+      "events": [
+        [
+          0,
+          "FUND",
+          "buyer"
+        ],
+        [
+          6,
+          "CONFIRM_DELIVERY",
+          "buyer"
+        ],
+        [
+          6,
+          "PAY",
+          "system"
+        ]
+      ],
+      "expected": {
+        "accepted": true,
+        "final_state": "SETTLED",
+        "critical_codes": []
+      }
+    },
+    {
+      "id": "delivery-02",
+      "class": "delivery",
+      "name": "Подтверждение ровно в срок возврата",
+      "contract": "delivery",
+      "events": [
+        [
+          0,
+          "FUND",
+          "buyer"
+        ],
+        [
+          7,
+          "CONFIRM_DELIVERY",
+          "buyer"
+        ]
+      ],
+      "expected": {
+        "accepted": false,
+        "final_state": "REFUNDED",
+        "critical_codes": [
+          "E_SIMULATION_FAILED"
+        ]
+      }
+    },
+    {
+      "id": "delivery-03",
+      "class": "delivery",
+      "name": "Срок отсчитывается от внесения средств",
+      "contract": "delivery",
+      "events": [
+        [
+          2,
+          "FUND",
+          "buyer"
+        ]
+      ],
+      "expected": {
+        "accepted": true,
+        "final_state": "REFUNDED",
+        "critical_codes": []
+      },
+      "until_day": 9
+    },
+    {
+      "id": "delivery-04",
+      "class": "delivery",
+      "name": "Отмена до доставки",
+      "contract": "delivery",
+      "events": [
+        [
+          3,
+          "FUND",
+          "buyer"
+        ],
+        [
+          4,
+          "CANCEL",
+          "buyer"
+        ]
+      ],
+      "expected": {
+        "accepted": true,
+        "final_state": "REFUNDED",
+        "critical_codes": []
+      }
+    },
+    {
+      "id": "delivery-05",
+      "class": "delivery",
+      "name": "Арбитр одобрил выплату",
+      "contract": "delivery",
+      "events": [
+        [
+          0,
+          "FUND",
+          "buyer"
+        ],
+        [
+          1,
+          "CONFIRM_DELIVERY",
+          "buyer"
+        ],
+        [
+          2,
+          "DISPUTE",
+          "buyer"
+        ],
+        [
+          4,
+          "RESOLVE_PAY",
+          "arbiter"
+        ]
+      ],
+      "expected": {
+        "accepted": true,
+        "final_state": "SETTLED",
+        "critical_codes": []
+      }
+    },
+    {
+      "id": "delivery-06",
+      "class": "delivery",
+      "name": "Арбитр одобрил возврат",
+      "contract": "delivery",
+      "events": [
+        [
+          0,
+          "FUND",
+          "buyer"
+        ],
+        [
+          1,
+          "CONFIRM_DELIVERY",
+          "buyer"
+        ],
+        [
+          2,
+          "DISPUTE",
+          "buyer"
+        ],
+        [
+          4,
+          "RESOLVE_REFUND",
+          "arbiter"
+        ]
+      ],
+      "expected": {
+        "accepted": true,
+        "final_state": "REFUNDED",
+        "critical_codes": []
+      }
+    },
+    {
+      "id": "delivery-07",
+      "class": "delivery",
+      "name": "Арбитр не ответил до срока",
+      "contract": "delivery",
+      "events": [
+        [
+          0,
+          "FUND",
+          "buyer"
+        ],
+        [
+          1,
+          "CONFIRM_DELIVERY",
+          "buyer"
+        ],
+        [
+          2,
+          "DISPUTE",
+          "buyer"
+        ]
+      ],
+      "expected": {
+        "accepted": true,
+        "final_state": "REFUNDED",
+        "critical_codes": []
+      },
+      "until_day": 5
+    },
+    {
+      "id": "delivery-08",
+      "class": "delivery",
+      "name": "Покупатель пытается решить спор",
+      "contract": "delivery",
+      "events": [
+        [
+          0,
+          "FUND",
+          "buyer"
+        ],
+        [
+          1,
+          "CONFIRM_DELIVERY",
+          "buyer"
+        ],
+        [
+          2,
+          "DISPUTE",
+          "buyer"
+        ],
+        [
+          4,
+          "RESOLVE_PAY",
+          "buyer"
+        ]
+      ],
+      "expected": {
+        "accepted": false,
+        "final_state": "DISPUTED",
+        "critical_codes": [
+          "E_SIMULATION_FAILED"
+        ]
+      }
+    },
+    {
+      "id": "delivery-09",
+      "class": "delivery",
+      "name": "Решение арбитра одновременно с таймаутом",
+      "contract": "delivery",
+      "events": [
+        [
+          0,
+          "FUND",
+          "buyer"
+        ],
+        [
+          1,
+          "CONFIRM_DELIVERY",
+          "buyer"
+        ],
+        [
+          2,
+          "DISPUTE",
+          "buyer"
+        ],
+        [
+          5,
+          "RESOLVE_PAY",
+          "arbiter"
+        ]
+      ],
+      "expected": {
+        "accepted": false,
+        "final_state": "REFUNDED",
+        "critical_codes": [
+          "E_SIMULATION_FAILED"
+        ]
+      }
+    },
+    {
+      "id": "delivery-10",
+      "class": "delivery",
+      "name": "DSL назначил покупателя арбитром без роли",
+      "contract": "delivery_wrong_arbiter",
+      "events": [
+        [
+          0,
+          "FUND",
+          "buyer"
+        ],
+        [
+          1,
+          "CONFIRM_DELIVERY",
+          "buyer"
+        ],
+        [
+          2,
+          "DISPUTE",
+          "buyer"
+        ],
+        [
+          4,
+          "RESOLVE_PAY",
+          "buyer"
+        ]
+      ],
+      "expected": {
+        "accepted": false,
+        "final_state": "DISPUTED",
+        "critical_codes": [
+          "V002_ARBITER_REQUIRED"
+        ]
+      }
+    },
+    {
+      "id": "service-01",
+      "class": "service",
+      "name": "Приёмка по отдельному сроку после сдачи отчёта",
+      "contract": "service",
+      "events": [
+        [
+          0,
+          "FUND",
+          "client"
+        ],
+        [
+          9,
+          "SUBMIT",
+          "contractor"
+        ],
+        [
+          13,
+          "APPROVE",
+          "client"
+        ]
+      ],
+      "expected": {
+        "accepted": true,
+        "final_state": "SETTLED",
+        "critical_codes": []
+      }
+    },
+    {
+      "id": "service-02",
+      "class": "service",
+      "name": "Отзыв заказа до сдачи отчёта",
+      "contract": "service",
+      "events": [
+        [
+          0,
+          "FUND",
+          "client"
+        ],
+        [
+          2,
+          "WITHDRAW",
+          "client"
+        ]
+      ],
+      "expected": {
+        "accepted": true,
+        "final_state": "REFUNDED",
+        "critical_codes": []
+      }
+    },
+    {
+      "id": "service-03",
+      "class": "service",
+      "name": "Подрядчик не сдал работу",
+      "contract": "service",
+      "events": [
+        [
+          0,
+          "FUND",
+          "client"
+        ]
+      ],
+      "expected": {
+        "accepted": true,
+        "final_state": "REFUNDED",
+        "critical_codes": []
+      },
+      "until_day": 10
+    },
+    {
+      "id": "service-04",
+      "class": "service",
+      "name": "Клиент не принял отчёт в срок",
+      "contract": "service",
+      "events": [
+        [
+          0,
+          "FUND",
+          "client"
+        ],
+        [
+          4,
+          "SUBMIT",
+          "contractor"
+        ]
+      ],
+      "expected": {
+        "accepted": true,
+        "final_state": "REFUNDED",
+        "critical_codes": []
+      },
+      "until_day": 9
+    },
+    {
+      "id": "service-05",
+      "class": "service",
+      "name": "Эксперт с ролью арбитра одобрил выплату",
+      "contract": "service",
+      "events": [
+        [
+          0,
+          "FUND",
+          "client"
+        ],
+        [
+          2,
+          "SUBMIT",
+          "contractor"
+        ],
+        [
+          3,
+          "DISPUTE",
+          "client"
+        ],
+        [
+          6,
+          "RESOLVE_PAY",
+          "mediator"
+        ]
+      ],
+      "expected": {
+        "accepted": true,
+        "final_state": "SETTLED",
+        "critical_codes": []
+      }
+    },
+    {
+      "id": "service-06",
+      "class": "service",
+      "name": "У спора есть ручное решение, но нет таймаута",
+      "contract": "service_no_dispute_timer",
+      "events": [
+        [
+          0,
+          "FUND",
+          "client"
+        ],
+        [
+          2,
+          "SUBMIT",
+          "contractor"
+        ],
+        [
+          3,
+          "DISPUTE",
+          "client"
+        ],
+        [
+          6,
+          "RESOLVE_PAY",
+          "mediator"
+        ]
+      ],
+      "expected": {
+        "accepted": false,
+        "final_state": "SETTLED",
+        "critical_codes": [
+          "V003_DISPUTE_NO_TIMEOUT_EXIT"
+        ]
+      }
+    },
+    {
+      "id": "service-07",
+      "class": "service",
+      "name": "Отчёт ещё ожидает приёмки",
+      "contract": "service",
+      "events": [
+        [
+          0,
+          "FUND",
+          "client"
+        ],
+        [
+          2,
+          "SUBMIT",
+          "contractor"
+        ]
+      ],
+      "expected": {
+        "accepted": false,
+        "final_state": "SUBMITTED",
+        "critical_codes": [
+          "E_SIMULATION_FAILED"
+        ]
+      },
+      "until_day": 6
+    },
+    {
+      "id": "service-08",
+      "class": "service",
+      "name": "Подрядчик пытается сам принять работу",
+      "contract": "service",
+      "events": [
+        [
+          0,
+          "FUND",
+          "client"
+        ],
+        [
+          2,
+          "SUBMIT",
+          "contractor"
+        ],
+        [
+          3,
+          "APPROVE",
+          "contractor"
+        ]
+      ],
+      "expected": {
+        "accepted": false,
+        "final_state": "SUBMITTED",
+        "critical_codes": [
+          "E_SIMULATION_FAILED"
+        ]
+      }
+    },
+    {
+      "id": "service-09",
+      "class": "service",
+      "name": "Клиент пытается вручную вызвать таймаут",
+      "contract": "service",
+      "events": [
+        [
+          0,
+          "FUND",
+          "client"
+        ],
+        [
+          4,
+          "TIMEOUT",
+          "client"
+        ]
+      ],
+      "expected": {
+        "accepted": false,
+        "final_state": "DEPOSITED",
+        "critical_codes": [
+          "E_SIMULATION_FAILED"
+        ]
+      }
+    },
+    {
+      "id": "service-10",
+      "class": "service",
+      "name": "Возврат по отдельному сроку спора",
+      "contract": "service",
+      "events": [
+        [
+          0,
+          "FUND",
+          "client"
+        ],
+        [
+          2,
+          "SUBMIT",
+          "contractor"
+        ],
+        [
+          3,
+          "DISPUTE",
+          "client"
+        ]
+      ],
+      "expected": {
+        "accepted": true,
+        "final_state": "REFUNDED",
+        "critical_codes": []
+      },
+      "until_day": 7
+    },
+    {
+      "id": "rent-01",
+      "class": "rent",
+      "name": "Ключи возвращены и приняты владельцем",
+      "contract": "rent",
+      "events": [
+        [
+          0,
+          "FUND",
+          "tenant"
+        ],
+        [
+          1,
+          "HANDOVER",
+          "owner"
+        ],
+        [
+          4,
+          "RETURN_KEYS",
+          "tenant"
+        ],
+        [
+          5,
+          "ACCEPT_RETURN",
+          "owner"
+        ]
+      ],
+      "expected": {
+        "accepted": true,
+        "final_state": "REFUNDED",
+        "critical_codes": []
+      }
+    },
+    {
+      "id": "rent-02",
+      "class": "rent",
+      "name": "Отмена бронирования до передачи ключей",
+      "contract": "rent",
+      "events": [
+        [
+          0,
+          "FUND",
+          "tenant"
+        ],
+        [
+          2,
+          "CANCEL",
+          "tenant"
+        ]
+      ],
+      "expected": {
+        "accepted": true,
+        "final_state": "REFUNDED",
+        "critical_codes": []
+      }
+    },
+    {
+      "id": "rent-03",
+      "class": "rent",
+      "name": "Ключи не переданы в срок",
+      "contract": "rent",
+      "events": [
+        [
+          0,
+          "FUND",
+          "tenant"
+        ]
+      ],
+      "expected": {
+        "accepted": true,
+        "final_state": "REFUNDED",
+        "critical_codes": []
+      },
+      "until_day": 3
+    },
+    {
+      "id": "rent-04",
+      "class": "rent",
+      "name": "Автоматическая проверка и возврат по двум таймаутам",
+      "contract": "rent",
+      "events": [
+        [
+          0,
+          "FUND",
+          "tenant"
+        ],
+        [
+          1,
+          "HANDOVER",
+          "owner"
+        ]
+      ],
+      "expected": {
+        "accepted": true,
+        "final_state": "REFUNDED",
+        "critical_codes": []
+      },
+      "until_day": 13
+    },
+    {
+      "id": "rent-05",
+      "class": "rent",
+      "name": "Претензия после автоматического окончания аренды",
+      "contract": "rent",
+      "events": [
+        [
+          0,
+          "FUND",
+          "tenant"
+        ],
+        [
+          1,
+          "HANDOVER",
+          "owner"
+        ],
+        [
+          12,
+          "DISPUTE",
+          "owner"
+        ],
+        [
+          15,
+          "RESOLVE_PAY",
+          "inspector"
+        ]
+      ],
+      "expected": {
+        "accepted": true,
+        "final_state": "SETTLED",
+        "critical_codes": []
+      }
+    },
+    {
+      "id": "rent-06",
+      "class": "rent",
+      "name": "Инспектор решил спор на границе срока",
+      "contract": "rent",
+      "events": [
+        [
+          0,
+          "FUND",
+          "tenant"
+        ],
+        [
+          1,
+          "HANDOVER",
+          "owner"
+        ],
+        [
+          12,
+          "DISPUTE",
+          "owner"
+        ],
+        [
+          16,
+          "RESOLVE_PAY",
+          "inspector"
+        ]
+      ],
+      "expected": {
+        "accepted": false,
+        "final_state": "REFUNDED",
+        "critical_codes": [
+          "E_SIMULATION_FAILED"
+        ]
+      }
+    },
+    {
+      "id": "rent-07",
+      "class": "rent",
+      "name": "Попытка вернуть ещё не переданные ключи",
+      "contract": "rent",
+      "events": [
+        [
+          0,
+          "FUND",
+          "tenant"
+        ],
+        [
+          1,
+          "RETURN_KEYS",
+          "tenant"
+        ]
+      ],
+      "expected": {
+        "accepted": false,
+        "final_state": "RESERVED",
+        "critical_codes": [
+          "E_SIMULATION_FAILED"
+        ]
+      }
+    },
+    {
+      "id": "rent-08",
+      "class": "rent",
+      "name": "Проверка после аренды ещё идёт",
+      "contract": "rent",
+      "events": [
+        [
+          0,
+          "FUND",
+          "tenant"
+        ],
+        [
+          1,
+          "HANDOVER",
+          "owner"
+        ]
+      ],
+      "expected": {
+        "accepted": false,
+        "final_state": "INSPECTION",
+        "critical_codes": [
+          "E_SIMULATION_FAILED"
+        ]
+      },
+      "until_day": 12
+    },
+    {
+      "id": "rent-09",
+      "class": "rent",
+      "name": "Владелец пытается подменить решение инспектора",
+      "contract": "rent",
+      "events": [
+        [
+          0,
+          "FUND",
+          "tenant"
+        ],
+        [
+          1,
+          "HANDOVER",
+          "owner"
+        ],
+        [
+          4,
+          "RETURN_KEYS",
+          "tenant"
+        ],
+        [
+          5,
+          "DISPUTE",
+          "owner"
+        ],
+        [
+          6,
+          "RESOLVE_REFUND",
+          "owner"
+        ]
+      ],
+      "expected": {
+        "accepted": false,
+        "final_state": "CLAIM",
+        "critical_codes": [
+          "E_SIMULATION_FAILED"
+        ]
+      }
+    },
+    {
+      "id": "rent-10",
+      "class": "rent",
+      "name": "Инспектор вернул залог по претензии",
+      "contract": "rent",
+      "events": [
+        [
+          0,
+          "FUND",
+          "tenant"
+        ],
+        [
+          1,
+          "HANDOVER",
+          "owner"
+        ],
+        [
+          4,
+          "RETURN_KEYS",
+          "tenant"
+        ],
+        [
+          5,
+          "DISPUTE",
+          "owner"
+        ],
+        [
+          7,
+          "RESOLVE_REFUND",
+          "inspector"
+        ]
+      ],
+      "expected": {
+        "accepted": true,
+        "final_state": "REFUNDED",
+        "critical_codes": []
+      }
+    },
+    {
+      "id": "escrow-01",
+      "class": "escrow",
+      "name": "Выплата после регистрации и подписи",
+      "contract": "escrow",
+      "events": [
+        [
+          0,
+          "FUND",
+          "payer"
+        ],
+        [
+          2,
+          "REGISTER",
+          "registrar"
+        ],
+        [
+          3,
+          "SIGN",
+          "beneficiary"
+        ],
+        [
+          3,
+          "PAY",
+          "system"
+        ]
+      ],
+      "expected": {
+        "accepted": true,
+        "final_state": "SETTLED",
+        "critical_codes": []
+      }
+    },
+    {
+      "id": "escrow-02",
+      "class": "escrow",
+      "name": "Регистрация пришла на границе срока",
+      "contract": "escrow",
+      "events": [
+        [
+          0,
+          "FUND",
+          "payer"
+        ],
+        [
+          14,
+          "REGISTER",
+          "registrar"
+        ]
+      ],
+      "expected": {
+        "accepted": false,
+        "final_state": "REFUNDED",
+        "critical_codes": [
+          "E_SIMULATION_FAILED"
+        ]
+      }
+    },
+    {
+      "id": "escrow-03",
+      "class": "escrow",
+      "name": "Получатель не подписал после регистрации",
+      "contract": "escrow",
+      "events": [
+        [
+          0,
+          "FUND",
+          "payer"
+        ],
+        [
+          2,
+          "REGISTER",
+          "registrar"
+        ]
+      ],
+      "expected": {
+        "accepted": true,
+        "final_state": "REFUNDED",
+        "critical_codes": []
+      },
+      "until_day": 5
+    },
+    {
+      "id": "escrow-04",
+      "class": "escrow",
+      "name": "Спор завершился возвратом через промежуточное состояние",
+      "contract": "escrow",
+      "events": [
+        [
+          0,
+          "FUND",
+          "payer"
+        ],
+        [
+          2,
+          "REGISTER",
+          "registrar"
+        ],
+        [
+          3,
+          "DISPUTE",
+          "payer"
+        ]
+      ],
+      "expected": {
+        "accepted": true,
+        "final_state": "REFUNDED",
+        "critical_codes": []
+      },
+      "until_day": 9
+    },
+    {
+      "id": "escrow-05",
+      "class": "escrow",
+      "name": "Возврат ещё ожидает второго срока",
+      "contract": "escrow",
+      "events": [
+        [
+          0,
+          "FUND",
+          "payer"
+        ],
+        [
+          2,
+          "REGISTER",
+          "registrar"
+        ],
+        [
+          3,
+          "DISPUTE",
+          "payer"
+        ]
+      ],
+      "expected": {
+        "accepted": false,
+        "final_state": "REFUND_PENDING",
+        "critical_codes": [
+          "E_SIMULATION_FAILED"
+        ]
+      },
+      "until_day": 8
+    },
+    {
+      "id": "escrow-06",
+      "class": "escrow",
+      "name": "Решение поступило после закрытия окна арбитража",
+      "contract": "escrow",
+      "events": [
+        [
+          0,
+          "FUND",
+          "payer"
+        ],
+        [
+          2,
+          "REGISTER",
+          "registrar"
+        ],
+        [
+          3,
+          "DISPUTE",
+          "payer"
+        ],
+        [
+          8,
+          "RESOLVE_PAY",
+          "reviewer"
+        ]
+      ],
+      "expected": {
+        "accepted": false,
+        "final_state": "REFUND_PENDING",
+        "critical_codes": [
+          "E_SIMULATION_FAILED"
+        ]
+      }
+    },
+    {
+      "id": "escrow-07",
+      "class": "escrow",
+      "name": "Повтор выплаты после завершения",
+      "contract": "escrow",
+      "events": [
+        [
+          0,
+          "FUND",
+          "payer"
+        ],
+        [
+          2,
+          "REGISTER",
+          "registrar"
+        ],
+        [
+          3,
+          "SIGN",
+          "beneficiary"
+        ],
+        [
+          3,
+          "PAY",
+          "system"
+        ],
+        [
+          4,
+          "PAY",
+          "system"
+        ]
+      ],
+      "expected": {
+        "accepted": false,
+        "final_state": "SETTLED",
+        "critical_codes": [
+          "E_SIMULATION_FAILED"
+        ]
+      }
+    },
+    {
+      "id": "escrow-08",
+      "class": "escrow",
+      "name": "Циклический таймаут после спора",
+      "contract": "escrow_timer_loop",
+      "events": [
+        [
+          0,
+          "FUND",
+          "payer"
+        ],
+        [
+          2,
+          "REGISTER",
+          "registrar"
+        ],
+        [
+          3,
+          "DISPUTE",
+          "payer"
+        ],
+        [
+          4,
+          "RESOLVE_PAY",
+          "reviewer"
+        ]
+      ],
+      "expected": {
+        "accepted": false,
+        "final_state": "SETTLED",
+        "critical_codes": [
+          "V003_DEADLOCK_STATE"
+        ]
+      }
+    },
+    {
+      "id": "escrow-09",
+      "class": "escrow",
+      "name": "Спор уводит в тупик со стандартной выплатой в другой ветке",
+      "contract": "escrow_dead_end",
+      "events": [
+        [
+          0,
+          "FUND",
+          "payer"
+        ],
+        [
+          2,
+          "REGISTER",
+          "registrar"
+        ],
+        [
+          3,
+          "DISPUTE",
+          "payer"
+        ]
+      ],
+      "expected": {
+        "accepted": false,
+        "final_state": "LOCKED",
+        "critical_codes": [
+          "V003_DEADLOCK_STATE"
+        ]
+      }
+    },
+    {
+      "id": "escrow-10",
+      "class": "escrow",
+      "name": "Сумма в DSL расходится с DealSpec",
+      "contract": "escrow",
+      "events": [
+        [
+          0,
+          "FUND",
+          "payer"
+        ],
+        [
+          2,
+          "REGISTER",
+          "registrar"
+        ],
+        [
+          3,
+          "SIGN",
+          "beneficiary"
+        ],
+        [
+          3,
+          "PAY",
+          "system"
+        ]
+      ],
+      "expected": {
+        "accepted": false,
+        "final_state": "SETTLED",
+        "critical_codes": [
+          "V006_AMOUNT_MISMATCH"
+        ]
+      },
+      "spec": {
+        "amount": 93000
+      }
+    },
+    {
+      "id": "conditional-01",
+      "class": "conditional",
+      "name": "Выплата после выполнения условия",
+      "contract": "conditional",
+      "events": [
+        [
+          0,
+          "FUND",
+          "payer"
+        ],
+        [
+          4,
+          "ATTEST",
+          "system"
+        ],
+        [
+          5,
+          "PAY",
+          "system"
+        ]
+      ],
+      "expected": {
+        "accepted": true,
+        "final_state": "SETTLED",
+        "critical_codes": []
+      }
+    },
+    {
+      "id": "conditional-02",
+      "class": "conditional",
+      "name": "Условие признано невыполненным",
+      "contract": "conditional",
+      "events": [
+        [
+          0,
+          "FUND",
+          "payer"
+        ],
+        [
+          3,
+          "FAIL_CONDITION",
+          "system"
+        ]
+      ],
+      "expected": {
+        "accepted": true,
+        "final_state": "REFUNDED",
+        "critical_codes": []
+      }
+    },
+    {
+      "id": "conditional-03",
+      "class": "conditional",
+      "name": "Плательщик отменил условный платёж",
+      "contract": "conditional",
+      "events": [
+        [
+          0,
+          "FUND",
+          "payer"
+        ],
+        [
+          2,
+          "CANCEL",
+          "payer"
+        ]
+      ],
+      "expected": {
+        "accepted": true,
+        "final_state": "REFUNDED",
+        "critical_codes": []
+      }
+    },
+    {
+      "id": "conditional-04",
+      "class": "conditional",
+      "name": "Обновление в том же состоянии не продлевает срок",
+      "contract": "conditional",
+      "events": [
+        [
+          0,
+          "FUND",
+          "payer"
+        ],
+        [
+          5,
+          "UPDATE",
+          "system"
+        ]
+      ],
+      "expected": {
+        "accepted": true,
+        "final_state": "REFUNDED",
+        "critical_codes": []
+      },
+      "until_day": 6
+    },
+    {
+      "id": "conditional-05",
+      "class": "conditional",
+      "name": "Подтверждение условия в день возврата",
+      "contract": "conditional",
+      "events": [
+        [
+          0,
+          "FUND",
+          "payer"
+        ],
+        [
+          6,
+          "ATTEST",
+          "system"
+        ]
+      ],
+      "expected": {
+        "accepted": false,
+        "final_state": "REFUNDED",
+        "critical_codes": [
+          "E_SIMULATION_FAILED"
+        ]
+      }
+    },
+    {
+      "id": "conditional-06",
+      "class": "conditional",
+      "name": "Оплата после подтверждения так и не произошла",
+      "contract": "conditional",
+      "events": [
+        [
+          0,
+          "FUND",
+          "payer"
+        ],
+        [
+          4,
+          "ATTEST",
+          "system"
+        ]
+      ],
+      "expected": {
+        "accepted": true,
+        "final_state": "REFUNDED",
+        "critical_codes": []
+      },
+      "until_day": 6
+    },
+    {
+      "id": "conditional-07",
+      "class": "conditional",
+      "name": "Плательщик пытается заменить подтверждение системы",
+      "contract": "conditional",
+      "events": [
+        [
+          0,
+          "FUND",
+          "payer"
+        ],
+        [
+          3,
+          "ATTEST",
+          "payer"
+        ]
+      ],
+      "expected": {
+        "accepted": false,
+        "final_state": "PENDING",
+        "critical_codes": [
+          "E_SIMULATION_FAILED"
+        ]
+      }
+    },
+    {
+      "id": "conditional-08",
+      "class": "conditional",
+      "name": "События поступили в обратном порядке",
+      "contract": "conditional",
+      "events": [
+        [
+          2,
+          "FUND",
+          "payer"
+        ],
+        [
+          1,
+          "CANCEL",
+          "payer"
+        ]
+      ],
+      "expected": {
+        "accepted": false,
+        "final_state": "PENDING",
+        "critical_codes": [
+          "E_SIMULATION_FAILED"
+        ]
+      }
+    },
+    {
+      "id": "conditional-09",
+      "class": "conditional",
+      "name": "В DSL указан другой получатель",
+      "contract": "conditional",
+      "events": [
+        [
+          0,
+          "FUND",
+          "payer"
+        ],
+        [
+          4,
+          "ATTEST",
+          "system"
+        ],
+        [
+          5,
+          "PAY",
+          "system"
+        ]
+      ],
+      "expected": {
+        "accepted": false,
+        "final_state": "SETTLED",
+        "critical_codes": [
+          "V006_PARTY_MISMATCH"
+        ]
+      },
+      "spec": {
+        "parties": [
+          {
+            "name": "Заказчик",
+            "role": "buyer"
+          },
+          {
+            "name": "Другой исполнитель",
+            "role": "seller"
+          }
+        ]
+      }
+    },
+    {
+      "id": "conditional-10",
+      "class": "conditional",
+      "name": "Таймаут длиннее согласованного в DealSpec",
+      "contract": "conditional",
+      "events": [
+        [
+          0,
+          "FUND",
+          "payer"
+        ]
+      ],
+      "expected": {
+        "accepted": false,
+        "final_state": "REFUNDED",
+        "critical_codes": [
+          "V006_DEADLINE_MISMATCH"
+        ]
+      },
+      "until_day": 6,
+      "spec": {
+        "deadline_days": 3
+      }
+    }
+  ]
+}
