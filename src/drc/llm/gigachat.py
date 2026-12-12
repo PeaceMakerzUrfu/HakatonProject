@@ -24,7 +24,7 @@ class GigaChatError(RuntimeError):
 
 class GigaChatClient:
     AUTH_URL = "https://ngw.devices.sberbank.ru:9443/api/v2/oauth"
-    API_URL = "https://gigachat.devices.sberbank.ru/api/v1/chat/completions"
+    API_URL = "https://api.giga.chat/v1/chat/completions"
 
     def __init__(
         self,
@@ -51,10 +51,15 @@ class GigaChatClient:
     def _request(self, request: Request) -> dict[str, Any]:
         try:
             with self._opener.open(request, timeout=self.timeout) as response:
-                return json.loads(response.read().decode("utf-8"))
+                payload = json.loads(response.read().decode("utf-8"))
+                if not isinstance(payload, dict):
+                    raise GigaChatError("неверный формат ответа GigaChat")
+                return payload
         except HTTPError as exc:
             # Не печатаем заголовки: там может быть токен.
             raise GigaChatError(f"GigaChat HTTP {exc.code}") from None
+        except (ValueError, UnicodeError):
+            raise GigaChatError("неверный JSON ответа GigaChat") from None
         except (URLError, TimeoutError) as exc:
             raise GigaChatError(f"GigaChat недоступен: {exc}") from None
 
@@ -64,7 +69,9 @@ class GigaChatClient:
         if not self.api_key:
             raise GigaChatError("GIGACHAT_API_KEY не задан")
         data = urlencode({"scope": self.scope}).encode("utf-8")
-        encoded_key = base64.b64encode(self.api_key.encode("utf-8")).decode("ascii")
+        key = self.api_key.strip()
+        # Готовый Authorization Key уже закодирован; raw Client ID:Secret — нет.
+        encoded_key = base64.b64encode(key.encode("utf-8")).decode("ascii") if ":" in key else key
         request = Request(
             self.AUTH_URL,
             data=data,
@@ -76,8 +83,15 @@ class GigaChatClient:
             method="POST",
         )
         payload = self._request(request)
-        self._token = payload["access_token"]
-        self._token_expires = time.time() + int(payload.get("expires_at", 0)) / 1000
+        try:
+            token = payload["access_token"]
+            expires = int(payload["expires_at"])
+            if not isinstance(token, str) or not token or expires <= 0:
+                raise ValueError
+        except (KeyError, ValueError, TypeError):
+            raise GigaChatError("неверный ответ авторизации GigaChat") from None
+        self._token = token
+        self._token_expires = expires / 1000 if expires >= 10**12 else float(expires)
         return self._token
 
     def chat(
@@ -108,4 +122,10 @@ class GigaChatClient:
         choices = payload.get("choices") or []
         if not choices:
             raise GigaChatError("пустой ответ GigaChat")
-        return str(choices[0]["message"]["content"])
+        try:
+            content = choices[0]["message"]["content"]
+            if not isinstance(content, str):
+                raise TypeError
+        except (KeyError, TypeError, IndexError):
+            raise GigaChatError("неверный формат ответа модели") from None
+        return content

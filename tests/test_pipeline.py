@@ -97,3 +97,37 @@ def test_dispute_demo_rejects_closed_cycle_even_with_reachable_finals(capsys):
     assert "V003_DEADLOCK_STATE" in codes
     assert "E_SIMULATION_FAILED" in codes
     assert not report["simulation"]["ok"]
+
+
+def test_scenarios_cli_reports_all_cases(tmp_path):
+    data = EXAMPLES.parent / "data" / "escrow-scenarios.json"
+    assert main(["scenarios", "--data", str(data), "--out-dir", str(tmp_path)]) == 0
+    output = tmp_path / "escrow_scenarios.json"
+    report = json.loads(output.read_text(encoding="utf-8"))
+    assert report["total"] == report["passed"] == 50
+    assert 0 < report["accepted"] < 50
+    table = output.with_suffix(".md").read_text(encoding="utf-8")
+    assert "50 из 50" in table and "conditional-10" in table
+
+
+def test_scenarios_cli_reports_a_mismatched_expectation(tmp_path):
+    dataset = {
+        "contracts": {"delivery": GOOD_DSL.splitlines()},
+        "cases": [
+            {
+                "id": "wrong-expectation",
+                "name": "Возврат по таймауту",
+                "class": "delivery",
+                "contract": "delivery",
+                "events": [[0, "FUND", "buyer"]],
+                "until_day": 7,
+                "expected": {"accepted": True, "final_state": "SETTLED"},
+            }
+        ],
+    }
+    data = tmp_path / "cases.json"
+    data.write_text(json.dumps(dataset), encoding="utf-8")
+    assert main(["scenarios", "--data", str(data), "--out-dir", str(tmp_path)]) == 1
+    report = json.loads((tmp_path / "escrow_scenarios.json").read_text(encoding="utf-8"))
+    assert report["results"][0]["actual"]["final_state"] == "REFUNDED"
+    assert report["results"][0]["differences"] == ["конечное состояние"]

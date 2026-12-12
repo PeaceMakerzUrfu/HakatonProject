@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from collections import deque
+from collections import Counter, deque
 from typing import TYPE_CHECKING
 
-from drc.dsl.ast import DSLContract
+from drc.dsl.ast import ARBITRATION_EVENTS, DSLContract
 from drc.models import DealSpec, Finding, Severity
 
 if TYPE_CHECKING:
@@ -27,11 +27,14 @@ def _finding(code: str, severity: Severity, message: str) -> Finding:
 def _graph(contract: DSLContract) -> dict[str, list[str]]:
     graph: dict[str, list[str]] = {state: [] for state in contract.states}
     terminals = set(contract.terminals)
+    arbiters = contract.arbiters
     for transition in contract.transitions:
         if transition.source not in terminals and transition.event != "TIMEOUT":
+            if transition.event in ARBITRATION_EVENTS and transition.actor not in arbiters:
+                continue
             graph[transition.source].append(transition.target)
     for timeout in contract.timeouts:
-        if timeout.source not in terminals:
+        if timeout.source not in terminals and timeout.days > 0:
             graph[timeout.source].append(timeout.target)
     return graph
 
@@ -69,6 +72,7 @@ def check_completeness(contract: DSLContract) -> list[Finding]:
 def check_unambiguity(contract: DSLContract) -> list[Finding]:
     findings: list[Finding] = []
     keys: dict[tuple[str, str, str | None], int] = {}
+    arbiters = contract.arbiters
     for transition in contract.transitions:
         if transition.event == "TIMEOUT":
             findings.append(
@@ -76,6 +80,16 @@ def check_unambiguity(contract: DSLContract) -> list[Finding]:
                     "V002_RESERVED_TIMEOUT_EVENT",
                     Severity.CRITICAL,
                     f"таймаут из {transition.source} задаётся командой timeout",
+                )
+            )
+        if transition.source not in contract.terminals and (
+            transition.event in ARBITRATION_EVENTS and transition.actor not in arbiters
+        ):
+            findings.append(
+                _finding(
+                    "V002_ARBITER_REQUIRED",
+                    Severity.CRITICAL,
+                    f"переход {transition.event} из {transition.source} требует актора с ролью arbiter",
                 )
             )
         keys[transition.key] = keys.get(transition.key, 0) + 1
@@ -88,9 +102,9 @@ def check_unambiguity(contract: DSLContract) -> list[Finding]:
                     f"неоднозначный переход {key}: вариантов — {count}",
                 )
             )
-    for state in sorted(contract.states):
-        timeouts = [timeout for timeout in contract.timeouts if timeout.source == state]
-        if len(timeouts) > 1:
+    counts = Counter(timeout.source for timeout in contract.timeouts)
+    for state, count in sorted(counts.items()):
+        if count > 1:
             findings.append(
                 _finding(
                     "V002_MULTIPLE_TIMEOUTS",
@@ -98,11 +112,21 @@ def check_unambiguity(contract: DSLContract) -> list[Finding]:
                     f"несколько таймаутов для состояния {state}",
                 )
             )
+    for timeout in contract.timeouts:
+        if timeout.days <= 0:
+            findings.append(
+                _finding(
+                    "V002_INVALID_TIMEOUT",
+                    Severity.CRITICAL,
+                    f"таймаут из {timeout.source} должен быть положительным",
+                )
+            )
     return findings
 
 
 def check_no_deadlock(contract: DSLContract) -> list[Finding]:
     graph = _graph(contract)
+    terminals = set(contract.terminals)
     reverse: dict[str, list[str]] = {state: [] for state in graph}
     for state, targets in graph.items():
         for target in targets:
@@ -111,7 +135,7 @@ def check_no_deadlock(contract: DSLContract) -> list[Finding]:
     reachable = _reachable(graph, [contract.initial])
     can_finish = _reachable(reverse, contract.terminals)
     findings: list[Finding] = []
-    for state in sorted(graph.keys() - set(contract.terminals)):
+    for state in sorted(graph.keys() - terminals):
         if not graph[state]:
             message = f"состояние {state} не имеет выхода"
         elif state in reachable and state not in can_finish:
@@ -119,6 +143,33 @@ def check_no_deadlock(contract: DSLContract) -> list[Finding]:
         else:
             continue
         findings.append(_finding("V003_DEADLOCK_STATE", Severity.CRITICAL, message))
+
+    active = reachable - terminals
+    dispute_states = {
+        transition.target
+        for transition in contract.transitions
+        if transition.event == "DISPUTE" and transition.source in active
+    }
+    dispute_states.update(
+        transition.source
+        for transition in contract.transitions
+        if transition.event in ARBITRATION_EVENTS
+    )
+    reverse_timeouts: dict[str, list[str]] = {state: [] for state in graph}
+    counts = Counter(timeout.source for timeout in contract.timeouts)
+    for timeout in contract.timeouts:
+        if timeout.source not in terminals and timeout.days > 0 and counts[timeout.source] == 1:
+            reverse_timeouts[timeout.target].append(timeout.source)
+    can_finish_without_actor = _reachable(reverse_timeouts, contract.terminals)
+    stalled_disputes = (dispute_states & reachable & can_finish) - can_finish_without_actor
+    for state in sorted(stalled_disputes):
+        findings.append(
+            _finding(
+                "V003_DISPUTE_NO_TIMEOUT_EXIT",
+                Severity.CRITICAL,
+                f"спор в состоянии {state} не завершится по таймауту без действий арбитра",
+            )
+        )
     return findings
 
 

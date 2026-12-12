@@ -3,14 +3,22 @@
 from __future__ import annotations
 
 from collections import deque
+from collections.abc import Sequence
 from dataclasses import dataclass
 
-from drc.dsl.ast import DSLContract, Timeout, Transition
+from drc.dsl.ast import ARBITRATION_EVENTS, DSLContract, Timeout, Transition
 from drc.models import SimulationResult
 
 MAX_STEPS = 20
-SCENARIO_EVENTS = {"CANCEL", "DISPUTE", "RESOLVE_PAY", "RESOLVE_REFUND", "TIMEOUT"}
+SCENARIO_EVENTS = {"CANCEL", "DISPUTE", "TIMEOUT"} | ARBITRATION_EVENTS
 Event = tuple[str, str | None]
+
+
+@dataclass(frozen=True)
+class TimedEvent:
+    day: int
+    event: str
+    actor: str | None = None
 
 
 @dataclass(frozen=True)
@@ -29,8 +37,11 @@ def _moves(contract: DSLContract, state: str) -> dict[Event, Transition | Timeou
         return {}
 
     moves: dict[Event, Transition | Timeout | None] = {}
+    arbiters = contract.arbiters
     for transition in contract.transitions:
         if transition.source == state and transition.event != "TIMEOUT":
+            if transition.event in ARBITRATION_EVENTS and transition.actor not in arbiters:
+                continue
             key = (transition.event, transition.actor)
             moves[key] = None if key in moves else transition
 
@@ -46,6 +57,8 @@ class EscrowMachine:
         self.contract = contract
         self.state = contract.initial
         self.trace: list[str] = []
+        self.day = 0
+        self._entered_at = 0
 
     @property
     def is_terminal(self) -> bool:
@@ -54,11 +67,30 @@ class EscrowMachine:
     def is_deadlocked(self) -> bool:
         return not self.is_terminal and not _moves(self.contract, self.state)
 
+    def advance_to(self, day: int) -> str:
+        """Продвигает время и исполняет все наступившие таймауты по порядку."""
+        if type(day) is not int or day < self.day:
+            raise TransitionError(f"день должен быть целым числом не раньше дня {self.day}")
+        while not self.is_terminal:
+            moves = _moves(self.contract, self.state)
+            key = ("TIMEOUT", None)
+            if key not in moves:
+                break
+            edge = moves[key]
+            if not isinstance(edge, Timeout):
+                raise TransitionError(f"неоднозначный таймаут из состояния {self.state}")
+            due_day = self._deadline(edge)
+            if due_day > day:
+                break
+            self._apply(edge, f"TIMEOUT({edge.days}d)", due_day)
+        self.day = day
+        return self.state
+
     def step(self, event: str, actor: str | None = None) -> str:
         if self.is_terminal:
             raise TransitionError(f"контракт уже завершён в состоянии {self.state}")
-        if len(self.trace) >= MAX_STEPS:
-            raise TransitionError(f"превышен лимит исполнения: {MAX_STEPS} шагов")
+        if event in ARBITRATION_EVENTS and actor not in self.contract.arbiters:
+            raise TransitionError(f"событие {event} доступно только арбитру")
 
         label = f"{event}({actor or '-'})"
         key = (event, actor)
@@ -69,10 +101,22 @@ class EscrowMachine:
         if edge is None:
             raise TransitionError(f"неоднозначный переход {label} из состояния {self.state}")
         if isinstance(edge, Timeout):
-            label = f"TIMEOUT({edge.days}d)"
+            return self._apply(edge, f"TIMEOUT({edge.days}d)", self._deadline(edge))
+        return self._apply(edge, label, self.day)
 
+    def _deadline(self, timeout: Timeout) -> int:
+        if timeout.days <= 0:
+            raise TransitionError(f"таймаут из состояния {self.state} должен быть положительным")
+        return self._entered_at + timeout.days
+
+    def _apply(self, edge: Transition | Timeout, label: str, day: int) -> str:
+        if len(self.trace) >= MAX_STEPS:
+            raise TransitionError(f"превышен лимит исполнения: {MAX_STEPS} шагов")
         previous = self.state
         self.state = edge.target
+        self.day = day
+        if isinstance(edge, Timeout) or self.state != previous:
+            self._entered_at = day
         self.trace.append(f"{previous} --{label}--> {self.state}")
         return self.state
 
@@ -120,12 +164,25 @@ def build_scenarios(contract: DSLContract) -> list[Scenario]:
     return scenarios
 
 
-def simulate(contract: DSLContract, events: list[Event]) -> SimulationResult:
+def simulate(
+    contract: DSLContract,
+    events: Sequence[Event | TimedEvent],
+    *,
+    until_day: int | None = None,
+) -> SimulationResult:
     """Прогоняет последовательность событий в песочнице."""
     machine = EscrowMachine(contract)
     try:
-        for event, actor in events:
-            machine.step(event, actor)
+        for event in events:
+            if isinstance(event, TimedEvent):
+                if event.event == "TIMEOUT" and event.actor is None:
+                    raise TransitionError("таймаут срабатывает при продвижении времени")
+                machine.advance_to(event.day)
+                machine.step(event.event, event.actor)
+            else:
+                machine.step(*event)
+        if until_day is not None:
+            machine.advance_to(until_day)
         error = None
         if machine.is_deadlocked():
             error = f"состояние {machine.state} не имеет выхода"
