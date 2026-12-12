@@ -1,0 +1,4377 @@
+[
+  {
+    "id": "delivery-01",
+    "split": "dev",
+    "spec": {
+      "case_id": "delivery-01",
+      "raw_text": "Доставка ноутбука. Заказчик 1-1 вносит 11375 RUB. Если он подтверждает получение товара в течение 4 дней, система перечисляет деньги Получатель 1-1. При истечении срока без подтверждения — возврат покупателю.",
+      "deal_class": "delivery",
+      "parties": [
+        {
+          "name": "Заказчик 1-1",
+          "role": "buyer",
+          "identifier": "buyer"
+        },
+        {
+          "name": "Получатель 1-1",
+          "role": "seller",
+          "identifier": "seller"
+        }
+      ],
+      "amount": 11375,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от buyer",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "CONFIRM_DELIVERY от buyer: подтверждает получение товара",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 4
+        },
+        {
+          "trigger": "TIMEOUT через 4 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 4
+        }
+      ],
+      "deadline_days": 4
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "buyer"
+          ],
+          [
+            3,
+            "CONFIRM_DELIVERY",
+            "buyer"
+          ],
+          [
+            3,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "buyer"
+          ]
+        ],
+        "until_day": 4,
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Доставка ноутбука\"\namount 11375 RUB\nparty buyer \"Заказчик 1-1\" as buyer\nparty seller \"Получатель 1-1\" as seller\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\ntimeout 4d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "delivery-02",
+    "split": "dev",
+    "spec": {
+      "case_id": "delivery-02",
+      "raw_text": "Доставка монитора. Заказчик 1-2 вносит 12750 RUB. Если он подтверждает получение товара в течение 5 дней, система перечисляет деньги Получатель 1-2. При истечении срока без подтверждения — возврат покупателю. До подтверждения плательщик вправе отменить сделку.",
+      "deal_class": "delivery",
+      "parties": [
+        {
+          "name": "Заказчик 1-2",
+          "role": "buyer",
+          "identifier": "buyer"
+        },
+        {
+          "name": "Получатель 1-2",
+          "role": "seller",
+          "identifier": "seller"
+        }
+      ],
+      "amount": 12750,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от buyer",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "CONFIRM_DELIVERY от buyer: подтверждает получение товара",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 5
+        },
+        {
+          "trigger": "TIMEOUT через 5 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 5
+        },
+        {
+          "trigger": "CANCEL от buyer до подтверждения",
+          "action": "Возвратить всю сумму плательщику",
+          "deadline_days": null
+        }
+      ],
+      "deadline_days": 5
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "buyer"
+          ],
+          [
+            4,
+            "CONFIRM_DELIVERY",
+            "buyer"
+          ],
+          [
+            4,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "buyer"
+          ]
+        ],
+        "until_day": 5,
+        "final_state": "REFUNDED"
+      },
+      {
+        "name": "cancel",
+        "events": [
+          [
+            0,
+            "FUND",
+            "buyer"
+          ],
+          [
+            1,
+            "CANCEL",
+            "buyer"
+          ]
+        ],
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Доставка монитора\"\namount 12750 RUB\nparty buyer \"Заказчик 1-2\" as buyer\nparty seller \"Получатель 1-2\" as seller\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\non CANCEL from buyer: FUNDED -> REFUNDED\ntimeout 5d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "delivery-03",
+    "split": "dev",
+    "spec": {
+      "case_id": "delivery-03",
+      "raw_text": "Доставка кресла. Заказчик 1-3 вносит 14125 RUB. Если он подтверждает получение товара в течение 6 дней, система перечисляет деньги Получатель 1-3. При истечении срока без подтверждения — возврат покупателю.",
+      "deal_class": "delivery",
+      "parties": [
+        {
+          "name": "Заказчик 1-3",
+          "role": "buyer",
+          "identifier": "buyer"
+        },
+        {
+          "name": "Получатель 1-3",
+          "role": "seller",
+          "identifier": "seller"
+        }
+      ],
+      "amount": 14125,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от buyer",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "CONFIRM_DELIVERY от buyer: подтверждает получение товара",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 6
+        },
+        {
+          "trigger": "TIMEOUT через 6 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 6
+        }
+      ],
+      "deadline_days": 6
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "buyer"
+          ],
+          [
+            5,
+            "CONFIRM_DELIVERY",
+            "buyer"
+          ],
+          [
+            5,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "buyer"
+          ]
+        ],
+        "until_day": 6,
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Доставка кресла\"\namount 14125 RUB\nparty buyer \"Заказчик 1-3\" as buyer\nparty seller \"Получатель 1-3\" as seller\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\ntimeout 6d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "delivery-04",
+    "split": "dev",
+    "spec": {
+      "case_id": "delivery-04",
+      "raw_text": "Доставка книг. Заказчик 1-4 вносит 15500 RUB. Если он подтверждает получение товара в течение 7 дней, система перечисляет деньги Получатель 1-4. При истечении срока без подтверждения — возврат покупателю. До подтверждения плательщик вправе отменить сделку.",
+      "deal_class": "delivery",
+      "parties": [
+        {
+          "name": "Заказчик 1-4",
+          "role": "buyer",
+          "identifier": "buyer"
+        },
+        {
+          "name": "Получатель 1-4",
+          "role": "seller",
+          "identifier": "seller"
+        }
+      ],
+      "amount": 15500,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от buyer",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "CONFIRM_DELIVERY от buyer: подтверждает получение товара",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 7
+        },
+        {
+          "trigger": "TIMEOUT через 7 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 7
+        },
+        {
+          "trigger": "CANCEL от buyer до подтверждения",
+          "action": "Возвратить всю сумму плательщику",
+          "deadline_days": null
+        }
+      ],
+      "deadline_days": 7
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "buyer"
+          ],
+          [
+            6,
+            "CONFIRM_DELIVERY",
+            "buyer"
+          ],
+          [
+            6,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "buyer"
+          ]
+        ],
+        "until_day": 7,
+        "final_state": "REFUNDED"
+      },
+      {
+        "name": "cancel",
+        "events": [
+          [
+            0,
+            "FUND",
+            "buyer"
+          ],
+          [
+            1,
+            "CANCEL",
+            "buyer"
+          ]
+        ],
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Доставка книг\"\namount 15500 RUB\nparty buyer \"Заказчик 1-4\" as buyer\nparty seller \"Получатель 1-4\" as seller\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\non CANCEL from buyer: FUNDED -> REFUNDED\ntimeout 7d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "delivery-05",
+    "split": "dev",
+    "spec": {
+      "case_id": "delivery-05",
+      "raw_text": "Доставка принтера. Заказчик 1-5 вносит 16875 RUB. Если он подтверждает получение товара в течение 8 дней, система перечисляет деньги Получатель 1-5. При истечении срока без подтверждения — возврат покупателю.",
+      "deal_class": "delivery",
+      "parties": [
+        {
+          "name": "Заказчик 1-5",
+          "role": "buyer",
+          "identifier": "buyer"
+        },
+        {
+          "name": "Получатель 1-5",
+          "role": "seller",
+          "identifier": "seller"
+        }
+      ],
+      "amount": 16875,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от buyer",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "CONFIRM_DELIVERY от buyer: подтверждает получение товара",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 8
+        },
+        {
+          "trigger": "TIMEOUT через 8 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 8
+        }
+      ],
+      "deadline_days": 8
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "buyer"
+          ],
+          [
+            7,
+            "CONFIRM_DELIVERY",
+            "buyer"
+          ],
+          [
+            7,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "buyer"
+          ]
+        ],
+        "until_day": 8,
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Доставка принтера\"\namount 16875 RUB\nparty buyer \"Заказчик 1-5\" as buyer\nparty seller \"Получатель 1-5\" as seller\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\ntimeout 8d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "delivery-06",
+    "split": "test",
+    "spec": {
+      "case_id": "delivery-06",
+      "raw_text": "Доставка шкафа. Заказчик 1-6 вносит 18250 RUB. Если он подтверждает получение товара в течение 9 дней, система перечисляет деньги Получатель 1-6. При истечении срока без подтверждения — возврат покупателю. До подтверждения плательщик вправе отменить сделку.",
+      "deal_class": "delivery",
+      "parties": [
+        {
+          "name": "Заказчик 1-6",
+          "role": "buyer",
+          "identifier": "buyer"
+        },
+        {
+          "name": "Получатель 1-6",
+          "role": "seller",
+          "identifier": "seller"
+        }
+      ],
+      "amount": 18250,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от buyer",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "CONFIRM_DELIVERY от buyer: подтверждает получение товара",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 9
+        },
+        {
+          "trigger": "TIMEOUT через 9 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 9
+        },
+        {
+          "trigger": "CANCEL от buyer до подтверждения",
+          "action": "Возвратить всю сумму плательщику",
+          "deadline_days": null
+        }
+      ],
+      "deadline_days": 9
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "buyer"
+          ],
+          [
+            8,
+            "CONFIRM_DELIVERY",
+            "buyer"
+          ],
+          [
+            8,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "buyer"
+          ]
+        ],
+        "until_day": 9,
+        "final_state": "REFUNDED"
+      },
+      {
+        "name": "cancel",
+        "events": [
+          [
+            0,
+            "FUND",
+            "buyer"
+          ],
+          [
+            1,
+            "CANCEL",
+            "buyer"
+          ]
+        ],
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Доставка шкафа\"\namount 18250 RUB\nparty buyer \"Заказчик 1-6\" as buyer\nparty seller \"Получатель 1-6\" as seller\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\non CANCEL from buyer: FUNDED -> REFUNDED\ntimeout 9d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "delivery-07",
+    "split": "test",
+    "spec": {
+      "case_id": "delivery-07",
+      "raw_text": "Доставка телевизора. Заказчик 1-7 вносит 19625 RUB. Если он подтверждает получение товара в течение 10 дней, система перечисляет деньги Получатель 1-7. При истечении срока без подтверждения — возврат покупателю.",
+      "deal_class": "delivery",
+      "parties": [
+        {
+          "name": "Заказчик 1-7",
+          "role": "buyer",
+          "identifier": "buyer"
+        },
+        {
+          "name": "Получатель 1-7",
+          "role": "seller",
+          "identifier": "seller"
+        }
+      ],
+      "amount": 19625,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от buyer",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "CONFIRM_DELIVERY от buyer: подтверждает получение товара",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 10
+        },
+        {
+          "trigger": "TIMEOUT через 10 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 10
+        }
+      ],
+      "deadline_days": 10
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "buyer"
+          ],
+          [
+            9,
+            "CONFIRM_DELIVERY",
+            "buyer"
+          ],
+          [
+            9,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "buyer"
+          ]
+        ],
+        "until_day": 10,
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Доставка телевизора\"\namount 19625 RUB\nparty buyer \"Заказчик 1-7\" as buyer\nparty seller \"Получатель 1-7\" as seller\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\ntimeout 10d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "delivery-08",
+    "split": "test",
+    "spec": {
+      "case_id": "delivery-08",
+      "raw_text": "Доставка велосипеда. Заказчик 1-8 вносит 21000 RUB. Если он подтверждает получение товара в течение 11 дней, система перечисляет деньги Получатель 1-8. При истечении срока без подтверждения — возврат покупателю. До подтверждения плательщик вправе отменить сделку.",
+      "deal_class": "delivery",
+      "parties": [
+        {
+          "name": "Заказчик 1-8",
+          "role": "buyer",
+          "identifier": "buyer"
+        },
+        {
+          "name": "Получатель 1-8",
+          "role": "seller",
+          "identifier": "seller"
+        }
+      ],
+      "amount": 21000,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от buyer",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "CONFIRM_DELIVERY от buyer: подтверждает получение товара",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 11
+        },
+        {
+          "trigger": "TIMEOUT через 11 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 11
+        },
+        {
+          "trigger": "CANCEL от buyer до подтверждения",
+          "action": "Возвратить всю сумму плательщику",
+          "deadline_days": null
+        }
+      ],
+      "deadline_days": 11
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "buyer"
+          ],
+          [
+            10,
+            "CONFIRM_DELIVERY",
+            "buyer"
+          ],
+          [
+            10,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "buyer"
+          ]
+        ],
+        "until_day": 11,
+        "final_state": "REFUNDED"
+      },
+      {
+        "name": "cancel",
+        "events": [
+          [
+            0,
+            "FUND",
+            "buyer"
+          ],
+          [
+            1,
+            "CANCEL",
+            "buyer"
+          ]
+        ],
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Доставка велосипеда\"\namount 21000 RUB\nparty buyer \"Заказчик 1-8\" as buyer\nparty seller \"Получатель 1-8\" as seller\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\non CANCEL from buyer: FUNDED -> REFUNDED\ntimeout 11d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "delivery-09",
+    "split": "test",
+    "spec": {
+      "case_id": "delivery-09",
+      "raw_text": "Доставка камеры. Заказчик 1-9 вносит 22375 RUB. Если он подтверждает получение товара в течение 12 дней, система перечисляет деньги Получатель 1-9. При истечении срока без подтверждения — возврат покупателю.",
+      "deal_class": "delivery",
+      "parties": [
+        {
+          "name": "Заказчик 1-9",
+          "role": "buyer",
+          "identifier": "buyer"
+        },
+        {
+          "name": "Получатель 1-9",
+          "role": "seller",
+          "identifier": "seller"
+        }
+      ],
+      "amount": 22375,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от buyer",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "CONFIRM_DELIVERY от buyer: подтверждает получение товара",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 12
+        },
+        {
+          "trigger": "TIMEOUT через 12 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 12
+        }
+      ],
+      "deadline_days": 12
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "buyer"
+          ],
+          [
+            11,
+            "CONFIRM_DELIVERY",
+            "buyer"
+          ],
+          [
+            11,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "buyer"
+          ]
+        ],
+        "until_day": 12,
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Доставка камеры\"\namount 22375 RUB\nparty buyer \"Заказчик 1-9\" as buyer\nparty seller \"Получатель 1-9\" as seller\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\ntimeout 12d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "delivery-10",
+    "split": "test",
+    "spec": {
+      "case_id": "delivery-10",
+      "raw_text": "Доставка стола. Заказчик 1-10 вносит 23750 RUB. Если он подтверждает получение товара в течение 13 дней, система перечисляет деньги Получатель 1-10. При истечении срока без подтверждения — возврат покупателю. До подтверждения плательщик вправе отменить сделку.",
+      "deal_class": "delivery",
+      "parties": [
+        {
+          "name": "Заказчик 1-10",
+          "role": "buyer",
+          "identifier": "buyer"
+        },
+        {
+          "name": "Получатель 1-10",
+          "role": "seller",
+          "identifier": "seller"
+        }
+      ],
+      "amount": 23750,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от buyer",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "CONFIRM_DELIVERY от buyer: подтверждает получение товара",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 13
+        },
+        {
+          "trigger": "TIMEOUT через 13 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 13
+        },
+        {
+          "trigger": "CANCEL от buyer до подтверждения",
+          "action": "Возвратить всю сумму плательщику",
+          "deadline_days": null
+        }
+      ],
+      "deadline_days": 13
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "buyer"
+          ],
+          [
+            12,
+            "CONFIRM_DELIVERY",
+            "buyer"
+          ],
+          [
+            12,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "buyer"
+          ]
+        ],
+        "until_day": 13,
+        "final_state": "REFUNDED"
+      },
+      {
+        "name": "cancel",
+        "events": [
+          [
+            0,
+            "FUND",
+            "buyer"
+          ],
+          [
+            1,
+            "CANCEL",
+            "buyer"
+          ]
+        ],
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Доставка стола\"\namount 23750 RUB\nparty buyer \"Заказчик 1-10\" as buyer\nparty seller \"Получатель 1-10\" as seller\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\non CANCEL from buyer: FUNDED -> REFUNDED\ntimeout 13d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "service-01",
+    "split": "dev",
+    "spec": {
+      "case_id": "service-01",
+      "raw_text": "Услуга перевод. Заказчик 2-1 вносит 22375 RUB. Если он принимает результат услуги в течение 5 дней, система перечисляет деньги Получатель 2-1. При истечении срока без подтверждения — возврат покупателю.",
+      "deal_class": "service",
+      "parties": [
+        {
+          "name": "Заказчик 2-1",
+          "role": "buyer",
+          "identifier": "client"
+        },
+        {
+          "name": "Получатель 2-1",
+          "role": "seller",
+          "identifier": "contractor"
+        }
+      ],
+      "amount": 22375,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от client",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "APPROVE от client: принимает результат услуги",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 5
+        },
+        {
+          "trigger": "TIMEOUT через 5 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 5
+        }
+      ],
+      "deadline_days": 5
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "client"
+          ],
+          [
+            4,
+            "APPROVE",
+            "client"
+          ],
+          [
+            4,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "client"
+          ]
+        ],
+        "until_day": 5,
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Услуга перевод\"\namount 22375 RUB\nparty client \"Заказчик 2-1\" as buyer\nparty contractor \"Получатель 2-1\" as seller\ninitial CREATED\non FUND from client: CREATED -> FUNDED\non APPROVE from client: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\ntimeout 5d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "service-02",
+    "split": "dev",
+    "spec": {
+      "case_id": "service-02",
+      "raw_text": "Услуга ремонт. Заказчик 2-2 вносит 23750 RUB. Если он принимает результат услуги в течение 6 дней, система перечисляет деньги Получатель 2-2. При истечении срока без подтверждения — возврат покупателю. До подтверждения плательщик вправе отменить сделку.",
+      "deal_class": "service",
+      "parties": [
+        {
+          "name": "Заказчик 2-2",
+          "role": "buyer",
+          "identifier": "client"
+        },
+        {
+          "name": "Получатель 2-2",
+          "role": "seller",
+          "identifier": "contractor"
+        }
+      ],
+      "amount": 23750,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от client",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "APPROVE от client: принимает результат услуги",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 6
+        },
+        {
+          "trigger": "TIMEOUT через 6 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 6
+        },
+        {
+          "trigger": "CANCEL от client до подтверждения",
+          "action": "Возвратить всю сумму плательщику",
+          "deadline_days": null
+        }
+      ],
+      "deadline_days": 6
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "client"
+          ],
+          [
+            5,
+            "APPROVE",
+            "client"
+          ],
+          [
+            5,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "client"
+          ]
+        ],
+        "until_day": 6,
+        "final_state": "REFUNDED"
+      },
+      {
+        "name": "cancel",
+        "events": [
+          [
+            0,
+            "FUND",
+            "client"
+          ],
+          [
+            1,
+            "CANCEL",
+            "client"
+          ]
+        ],
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Услуга ремонт\"\namount 23750 RUB\nparty client \"Заказчик 2-2\" as buyer\nparty contractor \"Получатель 2-2\" as seller\ninitial CREATED\non FUND from client: CREATED -> FUNDED\non APPROVE from client: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\non CANCEL from client: FUNDED -> REFUNDED\ntimeout 6d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "service-03",
+    "split": "dev",
+    "spec": {
+      "case_id": "service-03",
+      "raw_text": "Услуга дизайн. Заказчик 2-3 вносит 25125 RUB. Если он принимает результат услуги в течение 7 дней, система перечисляет деньги Получатель 2-3. При истечении срока без подтверждения — возврат покупателю.",
+      "deal_class": "service",
+      "parties": [
+        {
+          "name": "Заказчик 2-3",
+          "role": "buyer",
+          "identifier": "client"
+        },
+        {
+          "name": "Получатель 2-3",
+          "role": "seller",
+          "identifier": "contractor"
+        }
+      ],
+      "amount": 25125,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от client",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "APPROVE от client: принимает результат услуги",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 7
+        },
+        {
+          "trigger": "TIMEOUT через 7 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 7
+        }
+      ],
+      "deadline_days": 7
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "client"
+          ],
+          [
+            6,
+            "APPROVE",
+            "client"
+          ],
+          [
+            6,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "client"
+          ]
+        ],
+        "until_day": 7,
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Услуга дизайн\"\namount 25125 RUB\nparty client \"Заказчик 2-3\" as buyer\nparty contractor \"Получатель 2-3\" as seller\ninitial CREATED\non FUND from client: CREATED -> FUNDED\non APPROVE from client: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\ntimeout 7d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "service-04",
+    "split": "dev",
+    "spec": {
+      "case_id": "service-04",
+      "raw_text": "Услуга аудит. Заказчик 2-4 вносит 26500 RUB. Если он принимает результат услуги в течение 8 дней, система перечисляет деньги Получатель 2-4. При истечении срока без подтверждения — возврат покупателю. До подтверждения плательщик вправе отменить сделку.",
+      "deal_class": "service",
+      "parties": [
+        {
+          "name": "Заказчик 2-4",
+          "role": "buyer",
+          "identifier": "client"
+        },
+        {
+          "name": "Получатель 2-4",
+          "role": "seller",
+          "identifier": "contractor"
+        }
+      ],
+      "amount": 26500,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от client",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "APPROVE от client: принимает результат услуги",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 8
+        },
+        {
+          "trigger": "TIMEOUT через 8 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 8
+        },
+        {
+          "trigger": "CANCEL от client до подтверждения",
+          "action": "Возвратить всю сумму плательщику",
+          "deadline_days": null
+        }
+      ],
+      "deadline_days": 8
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "client"
+          ],
+          [
+            7,
+            "APPROVE",
+            "client"
+          ],
+          [
+            7,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "client"
+          ]
+        ],
+        "until_day": 8,
+        "final_state": "REFUNDED"
+      },
+      {
+        "name": "cancel",
+        "events": [
+          [
+            0,
+            "FUND",
+            "client"
+          ],
+          [
+            1,
+            "CANCEL",
+            "client"
+          ]
+        ],
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Услуга аудит\"\namount 26500 RUB\nparty client \"Заказчик 2-4\" as buyer\nparty contractor \"Получатель 2-4\" as seller\ninitial CREATED\non FUND from client: CREATED -> FUNDED\non APPROVE from client: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\non CANCEL from client: FUNDED -> REFUNDED\ntimeout 8d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "service-05",
+    "split": "dev",
+    "spec": {
+      "case_id": "service-05",
+      "raw_text": "Услуга консультация. Заказчик 2-5 вносит 27875 RUB. Если он принимает результат услуги в течение 9 дней, система перечисляет деньги Получатель 2-5. При истечении срока без подтверждения — возврат покупателю.",
+      "deal_class": "service",
+      "parties": [
+        {
+          "name": "Заказчик 2-5",
+          "role": "buyer",
+          "identifier": "client"
+        },
+        {
+          "name": "Получатель 2-5",
+          "role": "seller",
+          "identifier": "contractor"
+        }
+      ],
+      "amount": 27875,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от client",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "APPROVE от client: принимает результат услуги",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 9
+        },
+        {
+          "trigger": "TIMEOUT через 9 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 9
+        }
+      ],
+      "deadline_days": 9
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "client"
+          ],
+          [
+            8,
+            "APPROVE",
+            "client"
+          ],
+          [
+            8,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "client"
+          ]
+        ],
+        "until_day": 9,
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Услуга консультация\"\namount 27875 RUB\nparty client \"Заказчик 2-5\" as buyer\nparty contractor \"Получатель 2-5\" as seller\ninitial CREATED\non FUND from client: CREATED -> FUNDED\non APPROVE from client: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\ntimeout 9d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "service-06",
+    "split": "test",
+    "spec": {
+      "case_id": "service-06",
+      "raw_text": "Услуга монтаж. Заказчик 2-6 вносит 29250 RUB. Если он принимает результат услуги в течение 10 дней, система перечисляет деньги Получатель 2-6. При истечении срока без подтверждения — возврат покупателю. До подтверждения плательщик вправе отменить сделку.",
+      "deal_class": "service",
+      "parties": [
+        {
+          "name": "Заказчик 2-6",
+          "role": "buyer",
+          "identifier": "client"
+        },
+        {
+          "name": "Получатель 2-6",
+          "role": "seller",
+          "identifier": "contractor"
+        }
+      ],
+      "amount": 29250,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от client",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "APPROVE от client: принимает результат услуги",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 10
+        },
+        {
+          "trigger": "TIMEOUT через 10 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 10
+        },
+        {
+          "trigger": "CANCEL от client до подтверждения",
+          "action": "Возвратить всю сумму плательщику",
+          "deadline_days": null
+        }
+      ],
+      "deadline_days": 10
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "client"
+          ],
+          [
+            9,
+            "APPROVE",
+            "client"
+          ],
+          [
+            9,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "client"
+          ]
+        ],
+        "until_day": 10,
+        "final_state": "REFUNDED"
+      },
+      {
+        "name": "cancel",
+        "events": [
+          [
+            0,
+            "FUND",
+            "client"
+          ],
+          [
+            1,
+            "CANCEL",
+            "client"
+          ]
+        ],
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Услуга монтаж\"\namount 29250 RUB\nparty client \"Заказчик 2-6\" as buyer\nparty contractor \"Получатель 2-6\" as seller\ninitial CREATED\non FUND from client: CREATED -> FUNDED\non APPROVE from client: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\non CANCEL from client: FUNDED -> REFUNDED\ntimeout 10d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "service-07",
+    "split": "test",
+    "spec": {
+      "case_id": "service-07",
+      "raw_text": "Услуга обучение. Заказчик 2-7 вносит 30625 RUB. Если он принимает результат услуги в течение 11 дней, система перечисляет деньги Получатель 2-7. При истечении срока без подтверждения — возврат покупателю.",
+      "deal_class": "service",
+      "parties": [
+        {
+          "name": "Заказчик 2-7",
+          "role": "buyer",
+          "identifier": "client"
+        },
+        {
+          "name": "Получатель 2-7",
+          "role": "seller",
+          "identifier": "contractor"
+        }
+      ],
+      "amount": 30625,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от client",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "APPROVE от client: принимает результат услуги",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 11
+        },
+        {
+          "trigger": "TIMEOUT через 11 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 11
+        }
+      ],
+      "deadline_days": 11
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "client"
+          ],
+          [
+            10,
+            "APPROVE",
+            "client"
+          ],
+          [
+            10,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "client"
+          ]
+        ],
+        "until_day": 11,
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Услуга обучение\"\namount 30625 RUB\nparty client \"Заказчик 2-7\" as buyer\nparty contractor \"Получатель 2-7\" as seller\ninitial CREATED\non FUND from client: CREATED -> FUNDED\non APPROVE from client: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\ntimeout 11d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "service-08",
+    "split": "test",
+    "spec": {
+      "case_id": "service-08",
+      "raw_text": "Услуга фотосъёмка. Заказчик 2-8 вносит 32000 RUB. Если он принимает результат услуги в течение 12 дней, система перечисляет деньги Получатель 2-8. При истечении срока без подтверждения — возврат покупателю. До подтверждения плательщик вправе отменить сделку.",
+      "deal_class": "service",
+      "parties": [
+        {
+          "name": "Заказчик 2-8",
+          "role": "buyer",
+          "identifier": "client"
+        },
+        {
+          "name": "Получатель 2-8",
+          "role": "seller",
+          "identifier": "contractor"
+        }
+      ],
+      "amount": 32000,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от client",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "APPROVE от client: принимает результат услуги",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 12
+        },
+        {
+          "trigger": "TIMEOUT через 12 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 12
+        },
+        {
+          "trigger": "CANCEL от client до подтверждения",
+          "action": "Возвратить всю сумму плательщику",
+          "deadline_days": null
+        }
+      ],
+      "deadline_days": 12
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "client"
+          ],
+          [
+            11,
+            "APPROVE",
+            "client"
+          ],
+          [
+            11,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "client"
+          ]
+        ],
+        "until_day": 12,
+        "final_state": "REFUNDED"
+      },
+      {
+        "name": "cancel",
+        "events": [
+          [
+            0,
+            "FUND",
+            "client"
+          ],
+          [
+            1,
+            "CANCEL",
+            "client"
+          ]
+        ],
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Услуга фотосъёмка\"\namount 32000 RUB\nparty client \"Заказчик 2-8\" as buyer\nparty contractor \"Получатель 2-8\" as seller\ninitial CREATED\non FUND from client: CREATED -> FUNDED\non APPROVE from client: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\non CANCEL from client: FUNDED -> REFUNDED\ntimeout 12d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "service-09",
+    "split": "test",
+    "spec": {
+      "case_id": "service-09",
+      "raw_text": "Услуга настройка. Заказчик 2-9 вносит 33375 RUB. Если он принимает результат услуги в течение 13 дней, система перечисляет деньги Получатель 2-9. При истечении срока без подтверждения — возврат покупателю.",
+      "deal_class": "service",
+      "parties": [
+        {
+          "name": "Заказчик 2-9",
+          "role": "buyer",
+          "identifier": "client"
+        },
+        {
+          "name": "Получатель 2-9",
+          "role": "seller",
+          "identifier": "contractor"
+        }
+      ],
+      "amount": 33375,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от client",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "APPROVE от client: принимает результат услуги",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 13
+        },
+        {
+          "trigger": "TIMEOUT через 13 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 13
+        }
+      ],
+      "deadline_days": 13
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "client"
+          ],
+          [
+            12,
+            "APPROVE",
+            "client"
+          ],
+          [
+            12,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "client"
+          ]
+        ],
+        "until_day": 13,
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Услуга настройка\"\namount 33375 RUB\nparty client \"Заказчик 2-9\" as buyer\nparty contractor \"Получатель 2-9\" as seller\ninitial CREATED\non FUND from client: CREATED -> FUNDED\non APPROVE from client: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\ntimeout 13d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "service-10",
+    "split": "test",
+    "spec": {
+      "case_id": "service-10",
+      "raw_text": "Услуга редактура. Заказчик 2-10 вносит 34750 RUB. Если он принимает результат услуги в течение 14 дней, система перечисляет деньги Получатель 2-10. При истечении срока без подтверждения — возврат покупателю. До подтверждения плательщик вправе отменить сделку.",
+      "deal_class": "service",
+      "parties": [
+        {
+          "name": "Заказчик 2-10",
+          "role": "buyer",
+          "identifier": "client"
+        },
+        {
+          "name": "Получатель 2-10",
+          "role": "seller",
+          "identifier": "contractor"
+        }
+      ],
+      "amount": 34750,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от client",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "APPROVE от client: принимает результат услуги",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 14
+        },
+        {
+          "trigger": "TIMEOUT через 14 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 14
+        },
+        {
+          "trigger": "CANCEL от client до подтверждения",
+          "action": "Возвратить всю сумму плательщику",
+          "deadline_days": null
+        }
+      ],
+      "deadline_days": 14
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "client"
+          ],
+          [
+            13,
+            "APPROVE",
+            "client"
+          ],
+          [
+            13,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "client"
+          ]
+        ],
+        "until_day": 14,
+        "final_state": "REFUNDED"
+      },
+      {
+        "name": "cancel",
+        "events": [
+          [
+            0,
+            "FUND",
+            "client"
+          ],
+          [
+            1,
+            "CANCEL",
+            "client"
+          ]
+        ],
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Услуга редактура\"\namount 34750 RUB\nparty client \"Заказчик 2-10\" as buyer\nparty contractor \"Получатель 2-10\" as seller\ninitial CREATED\non FUND from client: CREATED -> FUNDED\non APPROVE from client: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\non CANCEL from client: FUNDED -> REFUNDED\ntimeout 14d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "rent-01",
+    "split": "dev",
+    "spec": {
+      "case_id": "rent-01",
+      "raw_text": "Аренда гаража. Заказчик 3-1 вносит 33375 RUB. Если он подтверждает передачу объекта аренды в течение 6 дней, система перечисляет деньги Получатель 3-1. При истечении срока без подтверждения — возврат покупателю.",
+      "deal_class": "rent",
+      "parties": [
+        {
+          "name": "Заказчик 3-1",
+          "role": "buyer",
+          "identifier": "tenant"
+        },
+        {
+          "name": "Получатель 3-1",
+          "role": "seller",
+          "identifier": "owner"
+        }
+      ],
+      "amount": 33375,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от tenant",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "ACCEPT_HANDOVER от tenant: подтверждает передачу объекта аренды",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 6
+        },
+        {
+          "trigger": "TIMEOUT через 6 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 6
+        }
+      ],
+      "deadline_days": 6
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "tenant"
+          ],
+          [
+            5,
+            "ACCEPT_HANDOVER",
+            "tenant"
+          ],
+          [
+            5,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "tenant"
+          ]
+        ],
+        "until_day": 6,
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Аренда гаража\"\namount 33375 RUB\nparty tenant \"Заказчик 3-1\" as buyer\nparty owner \"Получатель 3-1\" as seller\ninitial CREATED\non FUND from tenant: CREATED -> FUNDED\non ACCEPT_HANDOVER from tenant: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\ntimeout 6d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "rent-02",
+    "split": "dev",
+    "spec": {
+      "case_id": "rent-02",
+      "raw_text": "Аренда склада. Заказчик 3-2 вносит 34750 RUB. Если он подтверждает передачу объекта аренды в течение 7 дней, система перечисляет деньги Получатель 3-2. При истечении срока без подтверждения — возврат покупателю. До подтверждения плательщик вправе отменить сделку.",
+      "deal_class": "rent",
+      "parties": [
+        {
+          "name": "Заказчик 3-2",
+          "role": "buyer",
+          "identifier": "tenant"
+        },
+        {
+          "name": "Получатель 3-2",
+          "role": "seller",
+          "identifier": "owner"
+        }
+      ],
+      "amount": 34750,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от tenant",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "ACCEPT_HANDOVER от tenant: подтверждает передачу объекта аренды",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 7
+        },
+        {
+          "trigger": "TIMEOUT через 7 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 7
+        },
+        {
+          "trigger": "CANCEL от tenant до подтверждения",
+          "action": "Возвратить всю сумму плательщику",
+          "deadline_days": null
+        }
+      ],
+      "deadline_days": 7
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "tenant"
+          ],
+          [
+            6,
+            "ACCEPT_HANDOVER",
+            "tenant"
+          ],
+          [
+            6,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "tenant"
+          ]
+        ],
+        "until_day": 7,
+        "final_state": "REFUNDED"
+      },
+      {
+        "name": "cancel",
+        "events": [
+          [
+            0,
+            "FUND",
+            "tenant"
+          ],
+          [
+            1,
+            "CANCEL",
+            "tenant"
+          ]
+        ],
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Аренда склада\"\namount 34750 RUB\nparty tenant \"Заказчик 3-2\" as buyer\nparty owner \"Получатель 3-2\" as seller\ninitial CREATED\non FUND from tenant: CREATED -> FUNDED\non ACCEPT_HANDOVER from tenant: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\non CANCEL from tenant: FUNDED -> REFUNDED\ntimeout 7d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "rent-03",
+    "split": "dev",
+    "spec": {
+      "case_id": "rent-03",
+      "raw_text": "Аренда офиса. Заказчик 3-3 вносит 36125 RUB. Если он подтверждает передачу объекта аренды в течение 8 дней, система перечисляет деньги Получатель 3-3. При истечении срока без подтверждения — возврат покупателю.",
+      "deal_class": "rent",
+      "parties": [
+        {
+          "name": "Заказчик 3-3",
+          "role": "buyer",
+          "identifier": "tenant"
+        },
+        {
+          "name": "Получатель 3-3",
+          "role": "seller",
+          "identifier": "owner"
+        }
+      ],
+      "amount": 36125,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от tenant",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "ACCEPT_HANDOVER от tenant: подтверждает передачу объекта аренды",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 8
+        },
+        {
+          "trigger": "TIMEOUT через 8 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 8
+        }
+      ],
+      "deadline_days": 8
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "tenant"
+          ],
+          [
+            7,
+            "ACCEPT_HANDOVER",
+            "tenant"
+          ],
+          [
+            7,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "tenant"
+          ]
+        ],
+        "until_day": 8,
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Аренда офиса\"\namount 36125 RUB\nparty tenant \"Заказчик 3-3\" as buyer\nparty owner \"Получатель 3-3\" as seller\ninitial CREATED\non FUND from tenant: CREATED -> FUNDED\non ACCEPT_HANDOVER from tenant: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\ntimeout 8d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "rent-04",
+    "split": "dev",
+    "spec": {
+      "case_id": "rent-04",
+      "raw_text": "Аренда студии. Заказчик 3-4 вносит 37500 RUB. Если он подтверждает передачу объекта аренды в течение 9 дней, система перечисляет деньги Получатель 3-4. При истечении срока без подтверждения — возврат покупателю. До подтверждения плательщик вправе отменить сделку.",
+      "deal_class": "rent",
+      "parties": [
+        {
+          "name": "Заказчик 3-4",
+          "role": "buyer",
+          "identifier": "tenant"
+        },
+        {
+          "name": "Получатель 3-4",
+          "role": "seller",
+          "identifier": "owner"
+        }
+      ],
+      "amount": 37500,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от tenant",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "ACCEPT_HANDOVER от tenant: подтверждает передачу объекта аренды",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 9
+        },
+        {
+          "trigger": "TIMEOUT через 9 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 9
+        },
+        {
+          "trigger": "CANCEL от tenant до подтверждения",
+          "action": "Возвратить всю сумму плательщику",
+          "deadline_days": null
+        }
+      ],
+      "deadline_days": 9
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "tenant"
+          ],
+          [
+            8,
+            "ACCEPT_HANDOVER",
+            "tenant"
+          ],
+          [
+            8,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "tenant"
+          ]
+        ],
+        "until_day": 9,
+        "final_state": "REFUNDED"
+      },
+      {
+        "name": "cancel",
+        "events": [
+          [
+            0,
+            "FUND",
+            "tenant"
+          ],
+          [
+            1,
+            "CANCEL",
+            "tenant"
+          ]
+        ],
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Аренда студии\"\namount 37500 RUB\nparty tenant \"Заказчик 3-4\" as buyer\nparty owner \"Получатель 3-4\" as seller\ninitial CREATED\non FUND from tenant: CREATED -> FUNDED\non ACCEPT_HANDOVER from tenant: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\non CANCEL from tenant: FUNDED -> REFUNDED\ntimeout 9d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "rent-05",
+    "split": "dev",
+    "spec": {
+      "case_id": "rent-05",
+      "raw_text": "Аренда оборудования. Заказчик 3-5 вносит 38875 RUB. Если он подтверждает передачу объекта аренды в течение 10 дней, система перечисляет деньги Получатель 3-5. При истечении срока без подтверждения — возврат покупателю.",
+      "deal_class": "rent",
+      "parties": [
+        {
+          "name": "Заказчик 3-5",
+          "role": "buyer",
+          "identifier": "tenant"
+        },
+        {
+          "name": "Получатель 3-5",
+          "role": "seller",
+          "identifier": "owner"
+        }
+      ],
+      "amount": 38875,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от tenant",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "ACCEPT_HANDOVER от tenant: подтверждает передачу объекта аренды",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 10
+        },
+        {
+          "trigger": "TIMEOUT через 10 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 10
+        }
+      ],
+      "deadline_days": 10
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "tenant"
+          ],
+          [
+            9,
+            "ACCEPT_HANDOVER",
+            "tenant"
+          ],
+          [
+            9,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "tenant"
+          ]
+        ],
+        "until_day": 10,
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Аренда оборудования\"\namount 38875 RUB\nparty tenant \"Заказчик 3-5\" as buyer\nparty owner \"Получатель 3-5\" as seller\ninitial CREATED\non FUND from tenant: CREATED -> FUNDED\non ACCEPT_HANDOVER from tenant: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\ntimeout 10d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "rent-06",
+    "split": "test",
+    "spec": {
+      "case_id": "rent-06",
+      "raw_text": "Аренда зала. Заказчик 3-6 вносит 40250 RUB. Если он подтверждает передачу объекта аренды в течение 11 дней, система перечисляет деньги Получатель 3-6. При истечении срока без подтверждения — возврат покупателю. До подтверждения плательщик вправе отменить сделку.",
+      "deal_class": "rent",
+      "parties": [
+        {
+          "name": "Заказчик 3-6",
+          "role": "buyer",
+          "identifier": "tenant"
+        },
+        {
+          "name": "Получатель 3-6",
+          "role": "seller",
+          "identifier": "owner"
+        }
+      ],
+      "amount": 40250,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от tenant",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "ACCEPT_HANDOVER от tenant: подтверждает передачу объекта аренды",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 11
+        },
+        {
+          "trigger": "TIMEOUT через 11 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 11
+        },
+        {
+          "trigger": "CANCEL от tenant до подтверждения",
+          "action": "Возвратить всю сумму плательщику",
+          "deadline_days": null
+        }
+      ],
+      "deadline_days": 11
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "tenant"
+          ],
+          [
+            10,
+            "ACCEPT_HANDOVER",
+            "tenant"
+          ],
+          [
+            10,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "tenant"
+          ]
+        ],
+        "until_day": 11,
+        "final_state": "REFUNDED"
+      },
+      {
+        "name": "cancel",
+        "events": [
+          [
+            0,
+            "FUND",
+            "tenant"
+          ],
+          [
+            1,
+            "CANCEL",
+            "tenant"
+          ]
+        ],
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Аренда зала\"\namount 40250 RUB\nparty tenant \"Заказчик 3-6\" as buyer\nparty owner \"Получатель 3-6\" as seller\ninitial CREATED\non FUND from tenant: CREATED -> FUNDED\non ACCEPT_HANDOVER from tenant: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\non CANCEL from tenant: FUNDED -> REFUNDED\ntimeout 11d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "rent-07",
+    "split": "test",
+    "spec": {
+      "case_id": "rent-07",
+      "raw_text": "Аренда комнаты. Заказчик 3-7 вносит 41625 RUB. Если он подтверждает передачу объекта аренды в течение 12 дней, система перечисляет деньги Получатель 3-7. При истечении срока без подтверждения — возврат покупателю.",
+      "deal_class": "rent",
+      "parties": [
+        {
+          "name": "Заказчик 3-7",
+          "role": "buyer",
+          "identifier": "tenant"
+        },
+        {
+          "name": "Получатель 3-7",
+          "role": "seller",
+          "identifier": "owner"
+        }
+      ],
+      "amount": 41625,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от tenant",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "ACCEPT_HANDOVER от tenant: подтверждает передачу объекта аренды",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 12
+        },
+        {
+          "trigger": "TIMEOUT через 12 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 12
+        }
+      ],
+      "deadline_days": 12
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "tenant"
+          ],
+          [
+            11,
+            "ACCEPT_HANDOVER",
+            "tenant"
+          ],
+          [
+            11,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "tenant"
+          ]
+        ],
+        "until_day": 12,
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Аренда комнаты\"\namount 41625 RUB\nparty tenant \"Заказчик 3-7\" as buyer\nparty owner \"Получатель 3-7\" as seller\ninitial CREATED\non FUND from tenant: CREATED -> FUNDED\non ACCEPT_HANDOVER from tenant: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\ntimeout 12d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "rent-08",
+    "split": "test",
+    "spec": {
+      "case_id": "rent-08",
+      "raw_text": "Аренда помещения. Заказчик 3-8 вносит 43000 RUB. Если он подтверждает передачу объекта аренды в течение 13 дней, система перечисляет деньги Получатель 3-8. При истечении срока без подтверждения — возврат покупателю. До подтверждения плательщик вправе отменить сделку.",
+      "deal_class": "rent",
+      "parties": [
+        {
+          "name": "Заказчик 3-8",
+          "role": "buyer",
+          "identifier": "tenant"
+        },
+        {
+          "name": "Получатель 3-8",
+          "role": "seller",
+          "identifier": "owner"
+        }
+      ],
+      "amount": 43000,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от tenant",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "ACCEPT_HANDOVER от tenant: подтверждает передачу объекта аренды",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 13
+        },
+        {
+          "trigger": "TIMEOUT через 13 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 13
+        },
+        {
+          "trigger": "CANCEL от tenant до подтверждения",
+          "action": "Возвратить всю сумму плательщику",
+          "deadline_days": null
+        }
+      ],
+      "deadline_days": 13
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "tenant"
+          ],
+          [
+            12,
+            "ACCEPT_HANDOVER",
+            "tenant"
+          ],
+          [
+            12,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "tenant"
+          ]
+        ],
+        "until_day": 13,
+        "final_state": "REFUNDED"
+      },
+      {
+        "name": "cancel",
+        "events": [
+          [
+            0,
+            "FUND",
+            "tenant"
+          ],
+          [
+            1,
+            "CANCEL",
+            "tenant"
+          ]
+        ],
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Аренда помещения\"\namount 43000 RUB\nparty tenant \"Заказчик 3-8\" as buyer\nparty owner \"Получатель 3-8\" as seller\ninitial CREATED\non FUND from tenant: CREATED -> FUNDED\non ACCEPT_HANDOVER from tenant: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\non CANCEL from tenant: FUNDED -> REFUNDED\ntimeout 13d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "rent-09",
+    "split": "test",
+    "spec": {
+      "case_id": "rent-09",
+      "raw_text": "Аренда бокса. Заказчик 3-9 вносит 44375 RUB. Если он подтверждает передачу объекта аренды в течение 14 дней, система перечисляет деньги Получатель 3-9. При истечении срока без подтверждения — возврат покупателю.",
+      "deal_class": "rent",
+      "parties": [
+        {
+          "name": "Заказчик 3-9",
+          "role": "buyer",
+          "identifier": "tenant"
+        },
+        {
+          "name": "Получатель 3-9",
+          "role": "seller",
+          "identifier": "owner"
+        }
+      ],
+      "amount": 44375,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от tenant",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "ACCEPT_HANDOVER от tenant: подтверждает передачу объекта аренды",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 14
+        },
+        {
+          "trigger": "TIMEOUT через 14 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 14
+        }
+      ],
+      "deadline_days": 14
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "tenant"
+          ],
+          [
+            13,
+            "ACCEPT_HANDOVER",
+            "tenant"
+          ],
+          [
+            13,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "tenant"
+          ]
+        ],
+        "until_day": 14,
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Аренда бокса\"\namount 44375 RUB\nparty tenant \"Заказчик 3-9\" as buyer\nparty owner \"Получатель 3-9\" as seller\ninitial CREATED\non FUND from tenant: CREATED -> FUNDED\non ACCEPT_HANDOVER from tenant: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\ntimeout 14d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "rent-10",
+    "split": "test",
+    "spec": {
+      "case_id": "rent-10",
+      "raw_text": "Аренда площадки. Заказчик 3-10 вносит 45750 RUB. Если он подтверждает передачу объекта аренды в течение 3 дней, система перечисляет деньги Получатель 3-10. При истечении срока без подтверждения — возврат покупателю. До подтверждения плательщик вправе отменить сделку.",
+      "deal_class": "rent",
+      "parties": [
+        {
+          "name": "Заказчик 3-10",
+          "role": "buyer",
+          "identifier": "tenant"
+        },
+        {
+          "name": "Получатель 3-10",
+          "role": "seller",
+          "identifier": "owner"
+        }
+      ],
+      "amount": 45750,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от tenant",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "ACCEPT_HANDOVER от tenant: подтверждает передачу объекта аренды",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 3
+        },
+        {
+          "trigger": "TIMEOUT через 3 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 3
+        },
+        {
+          "trigger": "CANCEL от tenant до подтверждения",
+          "action": "Возвратить всю сумму плательщику",
+          "deadline_days": null
+        }
+      ],
+      "deadline_days": 3
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "tenant"
+          ],
+          [
+            2,
+            "ACCEPT_HANDOVER",
+            "tenant"
+          ],
+          [
+            2,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "tenant"
+          ]
+        ],
+        "until_day": 3,
+        "final_state": "REFUNDED"
+      },
+      {
+        "name": "cancel",
+        "events": [
+          [
+            0,
+            "FUND",
+            "tenant"
+          ],
+          [
+            1,
+            "CANCEL",
+            "tenant"
+          ]
+        ],
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Аренда площадки\"\namount 45750 RUB\nparty tenant \"Заказчик 3-10\" as buyer\nparty owner \"Получатель 3-10\" as seller\ninitial CREATED\non FUND from tenant: CREATED -> FUNDED\non ACCEPT_HANDOVER from tenant: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\non CANCEL from tenant: FUNDED -> REFUNDED\ntimeout 3d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "escrow-01",
+    "split": "dev",
+    "spec": {
+      "case_id": "escrow-01",
+      "raw_text": "Эскроу заказа. Заказчик 4-1 вносит 44375 RUB. Если он подтверждает выполнение условия раскрытия эскроу в течение 7 дней, система перечисляет деньги Получатель 4-1. При истечении срока без подтверждения — возврат покупателю.",
+      "deal_class": "escrow",
+      "parties": [
+        {
+          "name": "Заказчик 4-1",
+          "role": "buyer",
+          "identifier": "payer"
+        },
+        {
+          "name": "Получатель 4-1",
+          "role": "seller",
+          "identifier": "beneficiary"
+        }
+      ],
+      "amount": 44375,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от payer",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "RELEASE от payer: подтверждает выполнение условия раскрытия эскроу",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 7
+        },
+        {
+          "trigger": "TIMEOUT через 7 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 7
+        }
+      ],
+      "deadline_days": 7
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ],
+          [
+            6,
+            "RELEASE",
+            "payer"
+          ],
+          [
+            6,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ]
+        ],
+        "until_day": 7,
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Эскроу заказа\"\namount 44375 RUB\nparty payer \"Заказчик 4-1\" as buyer\nparty beneficiary \"Получатель 4-1\" as seller\ninitial CREATED\non FUND from payer: CREATED -> FUNDED\non RELEASE from payer: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\ntimeout 7d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "escrow-02",
+    "split": "dev",
+    "spec": {
+      "case_id": "escrow-02",
+      "raw_text": "Эскроу поставки. Заказчик 4-2 вносит 45750 RUB. Если он подтверждает выполнение условия раскрытия эскроу в течение 8 дней, система перечисляет деньги Получатель 4-2. При истечении срока без подтверждения — возврат покупателю. До подтверждения плательщик вправе отменить сделку.",
+      "deal_class": "escrow",
+      "parties": [
+        {
+          "name": "Заказчик 4-2",
+          "role": "buyer",
+          "identifier": "payer"
+        },
+        {
+          "name": "Получатель 4-2",
+          "role": "seller",
+          "identifier": "beneficiary"
+        }
+      ],
+      "amount": 45750,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от payer",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "RELEASE от payer: подтверждает выполнение условия раскрытия эскроу",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 8
+        },
+        {
+          "trigger": "TIMEOUT через 8 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 8
+        },
+        {
+          "trigger": "CANCEL от payer до подтверждения",
+          "action": "Возвратить всю сумму плательщику",
+          "deadline_days": null
+        }
+      ],
+      "deadline_days": 8
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ],
+          [
+            7,
+            "RELEASE",
+            "payer"
+          ],
+          [
+            7,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ]
+        ],
+        "until_day": 8,
+        "final_state": "REFUNDED"
+      },
+      {
+        "name": "cancel",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ],
+          [
+            1,
+            "CANCEL",
+            "payer"
+          ]
+        ],
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Эскроу поставки\"\namount 45750 RUB\nparty payer \"Заказчик 4-2\" as buyer\nparty beneficiary \"Получатель 4-2\" as seller\ninitial CREATED\non FUND from payer: CREATED -> FUNDED\non RELEASE from payer: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\non CANCEL from payer: FUNDED -> REFUNDED\ntimeout 8d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "escrow-03",
+    "split": "dev",
+    "spec": {
+      "case_id": "escrow-03",
+      "raw_text": "Эскроу оборудования. Заказчик 4-3 вносит 47125 RUB. Если он подтверждает выполнение условия раскрытия эскроу в течение 9 дней, система перечисляет деньги Получатель 4-3. При истечении срока без подтверждения — возврат покупателю.",
+      "deal_class": "escrow",
+      "parties": [
+        {
+          "name": "Заказчик 4-3",
+          "role": "buyer",
+          "identifier": "payer"
+        },
+        {
+          "name": "Получатель 4-3",
+          "role": "seller",
+          "identifier": "beneficiary"
+        }
+      ],
+      "amount": 47125,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от payer",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "RELEASE от payer: подтверждает выполнение условия раскрытия эскроу",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 9
+        },
+        {
+          "trigger": "TIMEOUT через 9 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 9
+        }
+      ],
+      "deadline_days": 9
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ],
+          [
+            8,
+            "RELEASE",
+            "payer"
+          ],
+          [
+            8,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ]
+        ],
+        "until_day": 9,
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Эскроу оборудования\"\namount 47125 RUB\nparty payer \"Заказчик 4-3\" as buyer\nparty beneficiary \"Получатель 4-3\" as seller\ninitial CREATED\non FUND from payer: CREATED -> FUNDED\non RELEASE from payer: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\ntimeout 9d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "escrow-04",
+    "split": "dev",
+    "spec": {
+      "case_id": "escrow-04",
+      "raw_text": "Эскроу материалов. Заказчик 4-4 вносит 48500 RUB. Если он подтверждает выполнение условия раскрытия эскроу в течение 10 дней, система перечисляет деньги Получатель 4-4. При истечении срока без подтверждения — возврат покупателю. До подтверждения плательщик вправе отменить сделку.",
+      "deal_class": "escrow",
+      "parties": [
+        {
+          "name": "Заказчик 4-4",
+          "role": "buyer",
+          "identifier": "payer"
+        },
+        {
+          "name": "Получатель 4-4",
+          "role": "seller",
+          "identifier": "beneficiary"
+        }
+      ],
+      "amount": 48500,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от payer",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "RELEASE от payer: подтверждает выполнение условия раскрытия эскроу",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 10
+        },
+        {
+          "trigger": "TIMEOUT через 10 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 10
+        },
+        {
+          "trigger": "CANCEL от payer до подтверждения",
+          "action": "Возвратить всю сумму плательщику",
+          "deadline_days": null
+        }
+      ],
+      "deadline_days": 10
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ],
+          [
+            9,
+            "RELEASE",
+            "payer"
+          ],
+          [
+            9,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ]
+        ],
+        "until_day": 10,
+        "final_state": "REFUNDED"
+      },
+      {
+        "name": "cancel",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ],
+          [
+            1,
+            "CANCEL",
+            "payer"
+          ]
+        ],
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Эскроу материалов\"\namount 48500 RUB\nparty payer \"Заказчик 4-4\" as buyer\nparty beneficiary \"Получатель 4-4\" as seller\ninitial CREATED\non FUND from payer: CREATED -> FUNDED\non RELEASE from payer: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\non CANCEL from payer: FUNDED -> REFUNDED\ntimeout 10d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "escrow-05",
+    "split": "dev",
+    "spec": {
+      "case_id": "escrow-05",
+      "raw_text": "Эскроу комплекта. Заказчик 4-5 вносит 49875 RUB. Если он подтверждает выполнение условия раскрытия эскроу в течение 11 дней, система перечисляет деньги Получатель 4-5. При истечении срока без подтверждения — возврат покупателю.",
+      "deal_class": "escrow",
+      "parties": [
+        {
+          "name": "Заказчик 4-5",
+          "role": "buyer",
+          "identifier": "payer"
+        },
+        {
+          "name": "Получатель 4-5",
+          "role": "seller",
+          "identifier": "beneficiary"
+        }
+      ],
+      "amount": 49875,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от payer",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "RELEASE от payer: подтверждает выполнение условия раскрытия эскроу",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 11
+        },
+        {
+          "trigger": "TIMEOUT через 11 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 11
+        }
+      ],
+      "deadline_days": 11
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ],
+          [
+            10,
+            "RELEASE",
+            "payer"
+          ],
+          [
+            10,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ]
+        ],
+        "until_day": 11,
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Эскроу комплекта\"\namount 49875 RUB\nparty payer \"Заказчик 4-5\" as buyer\nparty beneficiary \"Получатель 4-5\" as seller\ninitial CREATED\non FUND from payer: CREATED -> FUNDED\non RELEASE from payer: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\ntimeout 11d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "escrow-06",
+    "split": "test",
+    "spec": {
+      "case_id": "escrow-06",
+      "raw_text": "Эскроу заявки. Заказчик 4-6 вносит 51250 RUB. Если он подтверждает выполнение условия раскрытия эскроу в течение 12 дней, система перечисляет деньги Получатель 4-6. При истечении срока без подтверждения — возврат покупателю. До подтверждения плательщик вправе отменить сделку.",
+      "deal_class": "escrow",
+      "parties": [
+        {
+          "name": "Заказчик 4-6",
+          "role": "buyer",
+          "identifier": "payer"
+        },
+        {
+          "name": "Получатель 4-6",
+          "role": "seller",
+          "identifier": "beneficiary"
+        }
+      ],
+      "amount": 51250,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от payer",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "RELEASE от payer: подтверждает выполнение условия раскрытия эскроу",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 12
+        },
+        {
+          "trigger": "TIMEOUT через 12 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 12
+        },
+        {
+          "trigger": "CANCEL от payer до подтверждения",
+          "action": "Возвратить всю сумму плательщику",
+          "deadline_days": null
+        }
+      ],
+      "deadline_days": 12
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ],
+          [
+            11,
+            "RELEASE",
+            "payer"
+          ],
+          [
+            11,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ]
+        ],
+        "until_day": 12,
+        "final_state": "REFUNDED"
+      },
+      {
+        "name": "cancel",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ],
+          [
+            1,
+            "CANCEL",
+            "payer"
+          ]
+        ],
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Эскроу заявки\"\namount 51250 RUB\nparty payer \"Заказчик 4-6\" as buyer\nparty beneficiary \"Получатель 4-6\" as seller\ninitial CREATED\non FUND from payer: CREATED -> FUNDED\non RELEASE from payer: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\non CANCEL from payer: FUNDED -> REFUNDED\ntimeout 12d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "escrow-07",
+    "split": "test",
+    "spec": {
+      "case_id": "escrow-07",
+      "raw_text": "Эскроу партии. Заказчик 4-7 вносит 52625 RUB. Если он подтверждает выполнение условия раскрытия эскроу в течение 13 дней, система перечисляет деньги Получатель 4-7. При истечении срока без подтверждения — возврат покупателю.",
+      "deal_class": "escrow",
+      "parties": [
+        {
+          "name": "Заказчик 4-7",
+          "role": "buyer",
+          "identifier": "payer"
+        },
+        {
+          "name": "Получатель 4-7",
+          "role": "seller",
+          "identifier": "beneficiary"
+        }
+      ],
+      "amount": 52625,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от payer",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "RELEASE от payer: подтверждает выполнение условия раскрытия эскроу",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 13
+        },
+        {
+          "trigger": "TIMEOUT через 13 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 13
+        }
+      ],
+      "deadline_days": 13
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ],
+          [
+            12,
+            "RELEASE",
+            "payer"
+          ],
+          [
+            12,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ]
+        ],
+        "until_day": 13,
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Эскроу партии\"\namount 52625 RUB\nparty payer \"Заказчик 4-7\" as buyer\nparty beneficiary \"Получатель 4-7\" as seller\ninitial CREATED\non FUND from payer: CREATED -> FUNDED\non RELEASE from payer: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\ntimeout 13d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "escrow-08",
+    "split": "test",
+    "spec": {
+      "case_id": "escrow-08",
+      "raw_text": "Эскроу проекта. Заказчик 4-8 вносит 54000 RUB. Если он подтверждает выполнение условия раскрытия эскроу в течение 14 дней, система перечисляет деньги Получатель 4-8. При истечении срока без подтверждения — возврат покупателю. До подтверждения плательщик вправе отменить сделку.",
+      "deal_class": "escrow",
+      "parties": [
+        {
+          "name": "Заказчик 4-8",
+          "role": "buyer",
+          "identifier": "payer"
+        },
+        {
+          "name": "Получатель 4-8",
+          "role": "seller",
+          "identifier": "beneficiary"
+        }
+      ],
+      "amount": 54000,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от payer",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "RELEASE от payer: подтверждает выполнение условия раскрытия эскроу",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 14
+        },
+        {
+          "trigger": "TIMEOUT через 14 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 14
+        },
+        {
+          "trigger": "CANCEL от payer до подтверждения",
+          "action": "Возвратить всю сумму плательщику",
+          "deadline_days": null
+        }
+      ],
+      "deadline_days": 14
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ],
+          [
+            13,
+            "RELEASE",
+            "payer"
+          ],
+          [
+            13,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ]
+        ],
+        "until_day": 14,
+        "final_state": "REFUNDED"
+      },
+      {
+        "name": "cancel",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ],
+          [
+            1,
+            "CANCEL",
+            "payer"
+          ]
+        ],
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Эскроу проекта\"\namount 54000 RUB\nparty payer \"Заказчик 4-8\" as buyer\nparty beneficiary \"Получатель 4-8\" as seller\ninitial CREATED\non FUND from payer: CREATED -> FUNDED\non RELEASE from payer: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\non CANCEL from payer: FUNDED -> REFUNDED\ntimeout 14d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "escrow-09",
+    "split": "test",
+    "spec": {
+      "case_id": "escrow-09",
+      "raw_text": "Эскроу сделки. Заказчик 4-9 вносит 55375 RUB. Если он подтверждает выполнение условия раскрытия эскроу в течение 3 дней, система перечисляет деньги Получатель 4-9. При истечении срока без подтверждения — возврат покупателю.",
+      "deal_class": "escrow",
+      "parties": [
+        {
+          "name": "Заказчик 4-9",
+          "role": "buyer",
+          "identifier": "payer"
+        },
+        {
+          "name": "Получатель 4-9",
+          "role": "seller",
+          "identifier": "beneficiary"
+        }
+      ],
+      "amount": 55375,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от payer",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "RELEASE от payer: подтверждает выполнение условия раскрытия эскроу",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 3
+        },
+        {
+          "trigger": "TIMEOUT через 3 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 3
+        }
+      ],
+      "deadline_days": 3
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ],
+          [
+            2,
+            "RELEASE",
+            "payer"
+          ],
+          [
+            2,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ]
+        ],
+        "until_day": 3,
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Эскроу сделки\"\namount 55375 RUB\nparty payer \"Заказчик 4-9\" as buyer\nparty beneficiary \"Получатель 4-9\" as seller\ninitial CREATED\non FUND from payer: CREATED -> FUNDED\non RELEASE from payer: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\ntimeout 3d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "escrow-10",
+    "split": "test",
+    "spec": {
+      "case_id": "escrow-10",
+      "raw_text": "Эскроу объекта. Заказчик 4-10 вносит 56750 RUB. Если он подтверждает выполнение условия раскрытия эскроу в течение 4 дней, система перечисляет деньги Получатель 4-10. При истечении срока без подтверждения — возврат покупателю. До подтверждения плательщик вправе отменить сделку.",
+      "deal_class": "escrow",
+      "parties": [
+        {
+          "name": "Заказчик 4-10",
+          "role": "buyer",
+          "identifier": "payer"
+        },
+        {
+          "name": "Получатель 4-10",
+          "role": "seller",
+          "identifier": "beneficiary"
+        }
+      ],
+      "amount": 56750,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от payer",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "RELEASE от payer: подтверждает выполнение условия раскрытия эскроу",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 4
+        },
+        {
+          "trigger": "TIMEOUT через 4 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 4
+        },
+        {
+          "trigger": "CANCEL от payer до подтверждения",
+          "action": "Возвратить всю сумму плательщику",
+          "deadline_days": null
+        }
+      ],
+      "deadline_days": 4
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ],
+          [
+            3,
+            "RELEASE",
+            "payer"
+          ],
+          [
+            3,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ]
+        ],
+        "until_day": 4,
+        "final_state": "REFUNDED"
+      },
+      {
+        "name": "cancel",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ],
+          [
+            1,
+            "CANCEL",
+            "payer"
+          ]
+        ],
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Эскроу объекта\"\namount 56750 RUB\nparty payer \"Заказчик 4-10\" as buyer\nparty beneficiary \"Получатель 4-10\" as seller\ninitial CREATED\non FUND from payer: CREATED -> FUNDED\non RELEASE from payer: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\non CANCEL from payer: FUNDED -> REFUNDED\ntimeout 4d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "conditional-01",
+    "split": "dev",
+    "spec": {
+      "case_id": "conditional-01",
+      "raw_text": "Условный платёж за отчёт. Заказчик 5-1 вносит 55375 RUB. Если он подтверждает выполнение согласованного условия в течение 8 дней, система перечисляет деньги Получатель 5-1. При истечении срока без подтверждения — возврат покупателю.",
+      "deal_class": "conditional",
+      "parties": [
+        {
+          "name": "Заказчик 5-1",
+          "role": "buyer",
+          "identifier": "payer"
+        },
+        {
+          "name": "Получатель 5-1",
+          "role": "seller",
+          "identifier": "recipient"
+        }
+      ],
+      "amount": 55375,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от payer",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "ATTEST от payer: подтверждает выполнение согласованного условия",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 8
+        },
+        {
+          "trigger": "TIMEOUT через 8 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 8
+        }
+      ],
+      "deadline_days": 8
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ],
+          [
+            7,
+            "ATTEST",
+            "payer"
+          ],
+          [
+            7,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ]
+        ],
+        "until_day": 8,
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Условный платёж за отчёт\"\namount 55375 RUB\nparty payer \"Заказчик 5-1\" as buyer\nparty recipient \"Получатель 5-1\" as seller\ninitial CREATED\non FUND from payer: CREATED -> FUNDED\non ATTEST from payer: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\ntimeout 8d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "conditional-02",
+    "split": "dev",
+    "spec": {
+      "case_id": "conditional-02",
+      "raw_text": "Условный платёж за проверку. Заказчик 5-2 вносит 56750 RUB. Если он подтверждает выполнение согласованного условия в течение 9 дней, система перечисляет деньги Получатель 5-2. При истечении срока без подтверждения — возврат покупателю. До подтверждения плательщик вправе отменить сделку.",
+      "deal_class": "conditional",
+      "parties": [
+        {
+          "name": "Заказчик 5-2",
+          "role": "buyer",
+          "identifier": "payer"
+        },
+        {
+          "name": "Получатель 5-2",
+          "role": "seller",
+          "identifier": "recipient"
+        }
+      ],
+      "amount": 56750,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от payer",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "ATTEST от payer: подтверждает выполнение согласованного условия",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 9
+        },
+        {
+          "trigger": "TIMEOUT через 9 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 9
+        },
+        {
+          "trigger": "CANCEL от payer до подтверждения",
+          "action": "Возвратить всю сумму плательщику",
+          "deadline_days": null
+        }
+      ],
+      "deadline_days": 9
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ],
+          [
+            8,
+            "ATTEST",
+            "payer"
+          ],
+          [
+            8,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ]
+        ],
+        "until_day": 9,
+        "final_state": "REFUNDED"
+      },
+      {
+        "name": "cancel",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ],
+          [
+            1,
+            "CANCEL",
+            "payer"
+          ]
+        ],
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Условный платёж за проверку\"\namount 56750 RUB\nparty payer \"Заказчик 5-2\" as buyer\nparty recipient \"Получатель 5-2\" as seller\ninitial CREATED\non FUND from payer: CREATED -> FUNDED\non ATTEST from payer: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\non CANCEL from payer: FUNDED -> REFUNDED\ntimeout 9d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "conditional-03",
+    "split": "dev",
+    "spec": {
+      "case_id": "conditional-03",
+      "raw_text": "Условный платёж за этап. Заказчик 5-3 вносит 58125 RUB. Если он подтверждает выполнение согласованного условия в течение 10 дней, система перечисляет деньги Получатель 5-3. При истечении срока без подтверждения — возврат покупателю.",
+      "deal_class": "conditional",
+      "parties": [
+        {
+          "name": "Заказчик 5-3",
+          "role": "buyer",
+          "identifier": "payer"
+        },
+        {
+          "name": "Получатель 5-3",
+          "role": "seller",
+          "identifier": "recipient"
+        }
+      ],
+      "amount": 58125,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от payer",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "ATTEST от payer: подтверждает выполнение согласованного условия",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 10
+        },
+        {
+          "trigger": "TIMEOUT через 10 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 10
+        }
+      ],
+      "deadline_days": 10
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ],
+          [
+            9,
+            "ATTEST",
+            "payer"
+          ],
+          [
+            9,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ]
+        ],
+        "until_day": 10,
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Условный платёж за этап\"\namount 58125 RUB\nparty payer \"Заказчик 5-3\" as buyer\nparty recipient \"Получатель 5-3\" as seller\ninitial CREATED\non FUND from payer: CREATED -> FUNDED\non ATTEST from payer: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\ntimeout 10d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "conditional-04",
+    "split": "dev",
+    "spec": {
+      "case_id": "conditional-04",
+      "raw_text": "Условный платёж за приёмку. Заказчик 5-4 вносит 59500 RUB. Если он подтверждает выполнение согласованного условия в течение 11 дней, система перечисляет деньги Получатель 5-4. При истечении срока без подтверждения — возврат покупателю. До подтверждения плательщик вправе отменить сделку.",
+      "deal_class": "conditional",
+      "parties": [
+        {
+          "name": "Заказчик 5-4",
+          "role": "buyer",
+          "identifier": "payer"
+        },
+        {
+          "name": "Получатель 5-4",
+          "role": "seller",
+          "identifier": "recipient"
+        }
+      ],
+      "amount": 59500,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от payer",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "ATTEST от payer: подтверждает выполнение согласованного условия",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 11
+        },
+        {
+          "trigger": "TIMEOUT через 11 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 11
+        },
+        {
+          "trigger": "CANCEL от payer до подтверждения",
+          "action": "Возвратить всю сумму плательщику",
+          "deadline_days": null
+        }
+      ],
+      "deadline_days": 11
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ],
+          [
+            10,
+            "ATTEST",
+            "payer"
+          ],
+          [
+            10,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ]
+        ],
+        "until_day": 11,
+        "final_state": "REFUNDED"
+      },
+      {
+        "name": "cancel",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ],
+          [
+            1,
+            "CANCEL",
+            "payer"
+          ]
+        ],
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Условный платёж за приёмку\"\namount 59500 RUB\nparty payer \"Заказчик 5-4\" as buyer\nparty recipient \"Получатель 5-4\" as seller\ninitial CREATED\non FUND from payer: CREATED -> FUNDED\non ATTEST from payer: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\non CANCEL from payer: FUNDED -> REFUNDED\ntimeout 11d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "conditional-05",
+    "split": "dev",
+    "spec": {
+      "case_id": "conditional-05",
+      "raw_text": "Условный платёж за работу. Заказчик 5-5 вносит 60875 RUB. Если он подтверждает выполнение согласованного условия в течение 12 дней, система перечисляет деньги Получатель 5-5. При истечении срока без подтверждения — возврат покупателю.",
+      "deal_class": "conditional",
+      "parties": [
+        {
+          "name": "Заказчик 5-5",
+          "role": "buyer",
+          "identifier": "payer"
+        },
+        {
+          "name": "Получатель 5-5",
+          "role": "seller",
+          "identifier": "recipient"
+        }
+      ],
+      "amount": 60875,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от payer",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "ATTEST от payer: подтверждает выполнение согласованного условия",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 12
+        },
+        {
+          "trigger": "TIMEOUT через 12 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 12
+        }
+      ],
+      "deadline_days": 12
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ],
+          [
+            11,
+            "ATTEST",
+            "payer"
+          ],
+          [
+            11,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ]
+        ],
+        "until_day": 12,
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Условный платёж за работу\"\namount 60875 RUB\nparty payer \"Заказчик 5-5\" as buyer\nparty recipient \"Получатель 5-5\" as seller\ninitial CREATED\non FUND from payer: CREATED -> FUNDED\non ATTEST from payer: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\ntimeout 12d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "conditional-06",
+    "split": "test",
+    "spec": {
+      "case_id": "conditional-06",
+      "raw_text": "Условный платёж за комплект. Заказчик 5-6 вносит 62250 RUB. Если он подтверждает выполнение согласованного условия в течение 13 дней, система перечисляет деньги Получатель 5-6. При истечении срока без подтверждения — возврат покупателю. До подтверждения плательщик вправе отменить сделку.",
+      "deal_class": "conditional",
+      "parties": [
+        {
+          "name": "Заказчик 5-6",
+          "role": "buyer",
+          "identifier": "payer"
+        },
+        {
+          "name": "Получатель 5-6",
+          "role": "seller",
+          "identifier": "recipient"
+        }
+      ],
+      "amount": 62250,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от payer",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "ATTEST от payer: подтверждает выполнение согласованного условия",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 13
+        },
+        {
+          "trigger": "TIMEOUT через 13 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 13
+        },
+        {
+          "trigger": "CANCEL от payer до подтверждения",
+          "action": "Возвратить всю сумму плательщику",
+          "deadline_days": null
+        }
+      ],
+      "deadline_days": 13
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ],
+          [
+            12,
+            "ATTEST",
+            "payer"
+          ],
+          [
+            12,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ]
+        ],
+        "until_day": 13,
+        "final_state": "REFUNDED"
+      },
+      {
+        "name": "cancel",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ],
+          [
+            1,
+            "CANCEL",
+            "payer"
+          ]
+        ],
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Условный платёж за комплект\"\namount 62250 RUB\nparty payer \"Заказчик 5-6\" as buyer\nparty recipient \"Получатель 5-6\" as seller\ninitial CREATED\non FUND from payer: CREATED -> FUNDED\non ATTEST from payer: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\non CANCEL from payer: FUNDED -> REFUNDED\ntimeout 13d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "conditional-07",
+    "split": "test",
+    "spec": {
+      "case_id": "conditional-07",
+      "raw_text": "Условный платёж за задачу. Заказчик 5-7 вносит 63625 RUB. Если он подтверждает выполнение согласованного условия в течение 14 дней, система перечисляет деньги Получатель 5-7. При истечении срока без подтверждения — возврат покупателю.",
+      "deal_class": "conditional",
+      "parties": [
+        {
+          "name": "Заказчик 5-7",
+          "role": "buyer",
+          "identifier": "payer"
+        },
+        {
+          "name": "Получатель 5-7",
+          "role": "seller",
+          "identifier": "recipient"
+        }
+      ],
+      "amount": 63625,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от payer",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "ATTEST от payer: подтверждает выполнение согласованного условия",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 14
+        },
+        {
+          "trigger": "TIMEOUT через 14 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 14
+        }
+      ],
+      "deadline_days": 14
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ],
+          [
+            13,
+            "ATTEST",
+            "payer"
+          ],
+          [
+            13,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ]
+        ],
+        "until_day": 14,
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Условный платёж за задачу\"\namount 63625 RUB\nparty payer \"Заказчик 5-7\" as buyer\nparty recipient \"Получатель 5-7\" as seller\ninitial CREATED\non FUND from payer: CREATED -> FUNDED\non ATTEST from payer: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\ntimeout 14d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "conditional-08",
+    "split": "test",
+    "spec": {
+      "case_id": "conditional-08",
+      "raw_text": "Условный платёж за согласование. Заказчик 5-8 вносит 65000 RUB. Если он подтверждает выполнение согласованного условия в течение 3 дней, система перечисляет деньги Получатель 5-8. При истечении срока без подтверждения — возврат покупателю. До подтверждения плательщик вправе отменить сделку.",
+      "deal_class": "conditional",
+      "parties": [
+        {
+          "name": "Заказчик 5-8",
+          "role": "buyer",
+          "identifier": "payer"
+        },
+        {
+          "name": "Получатель 5-8",
+          "role": "seller",
+          "identifier": "recipient"
+        }
+      ],
+      "amount": 65000,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от payer",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "ATTEST от payer: подтверждает выполнение согласованного условия",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 3
+        },
+        {
+          "trigger": "TIMEOUT через 3 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 3
+        },
+        {
+          "trigger": "CANCEL от payer до подтверждения",
+          "action": "Возвратить всю сумму плательщику",
+          "deadline_days": null
+        }
+      ],
+      "deadline_days": 3
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ],
+          [
+            2,
+            "ATTEST",
+            "payer"
+          ],
+          [
+            2,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ]
+        ],
+        "until_day": 3,
+        "final_state": "REFUNDED"
+      },
+      {
+        "name": "cancel",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ],
+          [
+            1,
+            "CANCEL",
+            "payer"
+          ]
+        ],
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Условный платёж за согласование\"\namount 65000 RUB\nparty payer \"Заказчик 5-8\" as buyer\nparty recipient \"Получатель 5-8\" as seller\ninitial CREATED\non FUND from payer: CREATED -> FUNDED\non ATTEST from payer: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\non CANCEL from payer: FUNDED -> REFUNDED\ntimeout 3d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "conditional-09",
+    "split": "test",
+    "spec": {
+      "case_id": "conditional-09",
+      "raw_text": "Условный платёж за документ. Заказчик 5-9 вносит 66375 RUB. Если он подтверждает выполнение согласованного условия в течение 4 дней, система перечисляет деньги Получатель 5-9. При истечении срока без подтверждения — возврат покупателю.",
+      "deal_class": "conditional",
+      "parties": [
+        {
+          "name": "Заказчик 5-9",
+          "role": "buyer",
+          "identifier": "payer"
+        },
+        {
+          "name": "Получатель 5-9",
+          "role": "seller",
+          "identifier": "recipient"
+        }
+      ],
+      "amount": 66375,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от payer",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "ATTEST от payer: подтверждает выполнение согласованного условия",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 4
+        },
+        {
+          "trigger": "TIMEOUT через 4 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 4
+        }
+      ],
+      "deadline_days": 4
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ],
+          [
+            3,
+            "ATTEST",
+            "payer"
+          ],
+          [
+            3,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ]
+        ],
+        "until_day": 4,
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Условный платёж за документ\"\namount 66375 RUB\nparty payer \"Заказчик 5-9\" as buyer\nparty recipient \"Получатель 5-9\" as seller\ninitial CREATED\non FUND from payer: CREATED -> FUNDED\non ATTEST from payer: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\ntimeout 4d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  },
+  {
+    "id": "conditional-10",
+    "split": "test",
+    "spec": {
+      "case_id": "conditional-10",
+      "raw_text": "Условный платёж за результат. Заказчик 5-10 вносит 67750 RUB. Если он подтверждает выполнение согласованного условия в течение 5 дней, система перечисляет деньги Получатель 5-10. При истечении срока без подтверждения — возврат покупателю. До подтверждения плательщик вправе отменить сделку.",
+      "deal_class": "conditional",
+      "parties": [
+        {
+          "name": "Заказчик 5-10",
+          "role": "buyer",
+          "identifier": "payer"
+        },
+        {
+          "name": "Получатель 5-10",
+          "role": "seller",
+          "identifier": "recipient"
+        }
+      ],
+      "amount": 67750,
+      "currency": "RUB",
+      "clauses": [
+        {
+          "trigger": "FUND от payer",
+          "action": "Заблокировать всю сумму",
+          "deadline_days": null
+        },
+        {
+          "trigger": "ATTEST от payer: подтверждает выполнение согласованного условия",
+          "action": "PAY от system: перечислить всю сумму получателю",
+          "deadline_days": 5
+        },
+        {
+          "trigger": "TIMEOUT через 5 дней после FUND без подтверждения",
+          "action": "Возвратить всю сумму плательщику (REFUNDED)",
+          "deadline_days": 5
+        },
+        {
+          "trigger": "CANCEL от payer до подтверждения",
+          "action": "Возвратить всю сумму плательщику",
+          "deadline_days": null
+        }
+      ],
+      "deadline_days": 5
+    },
+    "expected_scenarios": [
+      {
+        "name": "payment",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ],
+          [
+            4,
+            "ATTEST",
+            "payer"
+          ],
+          [
+            4,
+            "PAY",
+            "system"
+          ]
+        ],
+        "final_state": "SETTLED"
+      },
+      {
+        "name": "timeout",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ]
+        ],
+        "until_day": 5,
+        "final_state": "REFUNDED"
+      },
+      {
+        "name": "cancel",
+        "events": [
+          [
+            0,
+            "FUND",
+            "payer"
+          ],
+          [
+            1,
+            "CANCEL",
+            "payer"
+          ]
+        ],
+        "final_state": "REFUNDED"
+      }
+    ],
+    "offline_reference_dsl": "deal \"Условный платёж за результат\"\namount 67750 RUB\nparty payer \"Заказчик 5-10\" as buyer\nparty recipient \"Получатель 5-10\" as seller\ninitial CREATED\non FUND from payer: CREATED -> FUNDED\non ATTEST from payer: FUNDED -> CONFIRMED\non PAY from system: CONFIRMED -> SETTLED\non CANCEL from payer: FUNDED -> REFUNDED\ntimeout 5d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED"
+  }
+]

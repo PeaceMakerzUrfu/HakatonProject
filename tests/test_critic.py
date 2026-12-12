@@ -1,12 +1,13 @@
 import json
 from copy import deepcopy
+from dataclasses import replace
 
 import pytest
 
 from conftest import GOOD_DSL, DEADLOCK_DSL
-from drc.agents.critic import Critic
+from drc.agents.critic import Critic, analyze
 from drc.models import Contract, Finding, PipelineContext, Severity
-from drc.dsl import parse_dsl
+from drc.dsl import DSLError, parse_dsl
 
 
 def run(dsl):
@@ -33,10 +34,7 @@ def test_clean_report():
     (DEADLOCK_DSL.replace("terminal SETTLED", "on WAIT from buyer: LOCKED -> FUNDED\nterminal SETTLED"),
      "C_FUND_LOCK"),
     (GOOD_DSL.replace("timeout 3d from DISPUTED -> REFUNDED", ""), "C_FUND_LOCK"),
-    (GOOD_DSL.replace("terminal SETTLED", "on CONFIRM_DELIVERY from seller: FUNDED -> DELIVERED\nterminal SETTLED"),
-     "C_AMBIGUOUS_ACTOR"),
-    (GOOD_DSL.replace("PAY from system:", "PAY:"), "C_AMBIGUOUS_ACTOR"),
-    (GOOD_DSL.replace("terminal SETTLED", "timeout 8d from FUNDED -> REFUNDED\nterminal SETTLED"),
+    (GOOD_DSL.replace("timeout 7d", "on CONFIRM_DELIVERY from seller: FUNDED -> DELIVERED\ntimeout 7d"),
      "C_AMBIGUOUS_ACTOR"),
 ])
 def test_attacks(dsl, code):
@@ -51,8 +49,8 @@ def test_attacks(dsl, code):
 
 
 def test_terminal_and_unreachable_edges_ignored():
-    dsl = GOOD_DSL.replace("terminal SETTLED", "on PAY from system: SETTLED -> SETTLED\n"
-                           "on PAY from system: UNUSED -> UNUSED\nterminal SETTLED")
+    dsl = GOOD_DSL.replace("timeout 7d", "on PAY from system: SETTLED -> SETTLED\n"
+                           "on PAY from system: UNUSED -> UNUSED\ntimeout 7d")
     critic, _ = run(dsl)
     assert critic.report.verdict == "accept"
 
@@ -76,3 +74,26 @@ def test_invalid_input(contract):
     critic.run(ctx)
     assert critic.report.verdict == "reject"
     assert ctx.findings[0].code == "C_INVALID_CONTRACT"
+
+
+@pytest.mark.parametrize("kind", ["missing_actor", "duplicate_timeout"])
+def test_critic_defense_in_depth_for_invalid_ast(kind):
+    ast = parse_dsl(GOOD_DSL)
+    if kind == "missing_actor":
+        ast.transitions = [replace(t, actor=None) if t.event == "PAY" else t
+                           for t in ast.transitions]
+        invalid = GOOD_DSL.replace("PAY from system:", "PAY:")
+    else:
+        ast.timeouts.append(replace(ast.timeouts[0], days=8))
+        invalid = GOOD_DSL.replace("terminal SETTLED", "timeout 8d from FUNDED -> REFUNDED\nterminal SETTLED")
+    # Строгий парсер не пропускает такие DSL; сохраняем проверку самого анализатора.
+    with pytest.raises(DSLError):
+        parse_dsl(invalid)
+    report = analyze(ast)
+    assert report.verdict == "reject"
+    assert any(a.code == "C_AMBIGUOUS_ACTOR" for a in report.attacks)
+    ctx = PipelineContext(raw_text="", contract=Contract("test", invalid))
+    critic = Critic()
+    critic.run(ctx)
+    assert critic.report.verdict == "reject"
+    assert any(f.code == "C_INVALID_CONTRACT" for f in ctx.findings)
