@@ -146,8 +146,8 @@ def analyze(contract: DSLContract) -> CriticReport:
         elif state not in can_finish:
             attacks.append(Attack(
                 "C_FUND_LOCK", f"{path}; из {state} нет пути в терминал.",
-                f"Предусмотреть выход из {state} к согласованному терминалу. "
-                "При удержании средств согласовать срок возврата.",
+                f"Добавить выход из {state} в согласованный терминал. "
+                f"Для возврата при бездействии согласовать срок и настроить один timeout из {state}.",
             ))
         if len(options) > 1:
             attacks.append(Attack(
