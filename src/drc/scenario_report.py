@@ -84,20 +84,25 @@ def _markdown(report: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
-def write_scenario_report(data_path: Path, output_dir: Path) -> int:
+def scenario_report(data_path: Path) -> dict:
+    """Общий расчёт отчёта для CLI и локального интерфейса."""
     dataset = json.loads(data_path.read_text(encoding="utf-8"))
     cases = dataset["cases"]
     if not cases or len({case["id"] for case in cases}) != len(cases):
         raise ValueError("набор должен содержать сценарии с уникальными идентификаторами")
     contracts = dataset["contracts"]
     results = [_run_case(case, "\n".join(contracts[case["contract"]])) for case in cases]
-    report = {
+    return {
         "dataset": data_path.name,
         "total": len(results),
         "passed": sum(not row["differences"] for row in results),
         "accepted": sum(row["actual"]["accepted"] for row in results),
         "results": results,
     }
+
+
+def write_scenario_report(data_path: Path, output_dir: Path) -> int:
+    report = scenario_report(data_path)
     output_dir.mkdir(parents=True, exist_ok=True)
     json_path = output_dir / "escrow_scenarios.json"
     json_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

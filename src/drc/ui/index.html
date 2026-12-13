@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DRC · Эмулятор сделки</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap top">
+        <div class="brand">
+          <svg viewBox="0 0 42 46" width="36" height="40" aria-hidden="true">
+            <path
+              d="M18 1.7q3-1.6 6 0l15 8.6q2.6 1.5 2.6 5v15q0 3-2.6 4.8l-15 8.8q-3 1.6-6 0l-15-8.8Q.5 33 .5 30.3v-15q0-3.5 2.6-5Z"
+              fill="#087e72"
+            />
+            <path d="M3 32 20 22l20-10v18l-19 13Z" fill="#00574e" opacity=".55" />
+            <path
+              d="M17 33V12.5h7.5a5.6 5.6 0 0 1 0 11.2H12m0 4.7h13"
+              stroke="white"
+              fill="none"
+              stroke-width="3.1"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+          DRC
+        </div>
+        <nav aria-label="Разделы">
+          <button data-page="work" class="selected"><i data-i="graph"></i>Эмулятор</button>
+          <button data-page="suite"><i data-i="layers"></i>Сценарии <small id="count"></small></button>
+          <button data-page="ai"><i data-i="stars"></i>AI-конструктор</button>
+        </nav>
+        <div class="status">
+          <span id="local"><b></b>Локально</span>
+          <button id="help" class="icon" title="Справка" aria-label="Справка">
+            <i data-i="help"></i>
+          </button>
+          <button id="stop" class="icon" title="Завершить работу" aria-label="Завершить работу">
+            <i data-i="power"></i>
+          </button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <section id="work">
+        <div class="headline">
+          <h1>Эмулятор сделки</h1>
+          <button id="verdict" hidden></button>
+          <div class="tools">
+            <label class="btn menu"
+              ><i data-i="layers"></i>Примеры<i data-i="down"></i
+              ><select id="samples" aria-label="Выбрать пример"></select
+            ></label>
+            <button id="upload" class="btn"><i data-i="upload"></i>Открыть DSL</button>
+            <input hidden type="file" id="file" accept=".dsl,.txt,text/plain" />
+          </div>
+        </div>
+        <div class="layout">
+          <div class="panel deal">
+            <div id="summary"></div>
+            <div class="tabs">
+              <button data-tab="map" class="selected"><i data-i="graph"></i>Граф состояний</button>
+              <button data-tab="code"><i data-i="code"></i>Код DSL</button>
+              <button data-tab="audit">
+                <i data-i="shield"></i>Проверка <small id="issues" hidden></small>
+              </button>
+              <button class="icon" title="Развернуть" aria-label="Развернуть" id="expand">
+                <i data-i="expand"></i>
+              </button>
+            </div>
+            <section id="map">
+              <button id="reason" class="critical" hidden></button>
+              <div class="plot">
+                <div
+                  id="canvas"
+                  tabindex="0"
+                  aria-label="Граф. Выберите узел для просмотра переходов"
+                ></div>
+                <div class="mapbar">
+                  <div class="legend"><span>Текущее</span><span>Пройдено</span><span>Финал</span></div>
+                  <div class="zoom">
+                    <button class="icon" aria-label="Уменьшить" id="minus">
+                      <i data-i="minus"></i>
+                    </button>
+                    <button class="icon" aria-label="По размеру окна" title="Сбросить масштаб" id="fit">
+                      100%
+                    </button>
+                    <button class="icon" aria-label="Увеличить" id="plus"><i data-i="plus"></i></button>
+                  </div>
+                </div>
+              </div>
+              <div class="playbar">
+                <i data-i="route"></i>
+                <select id="routes" aria-label="Сценарий автопрогона"></select>
+                <button id="play" class="btn"><i data-i="play"></i>Запустить</button>
+              </div>
+            </section>
+            <section hidden id="code">
+              <label for="editor" class="sr">Исходный текст контракта</label>
+              <textarea
+                id="editor"
+                spellcheck="false"
+                autocorrect="off"
+                placeholder="Вставьте контракт на DSL"
+              ></textarea>
+              <p id="dirty" hidden>Есть изменения. Симуляция использует последний проверенный код.</p>
+              <div id="parseError" role="alert" hidden></div>
+              <div class="row">
+                <button id="saveDsl" class="btn"><i data-i="download"></i>Скачать DSL</button>
+                <button class="btn primary" id="check"><i data-i="shield"></i>Проверить</button>
+              </div>
+            </section>
+            <section hidden id="audit"></section>
+          </div>
+          <aside>
+            <div class="panel" id="control"></div>
+            <div class="panel" id="journal"></div>
+          </aside>
+        </div>
+        <footer>
+          <span><i data-i="box"></i>Песочница цифрового рубля</span
+          ><span>Реальные деньги не переводятся</span>
+        </footer>
+      </section>
+      <section id="suite" hidden>
+        <div class="headline">
+          <h1>Сценарии эскроу</h1>
+          <div class="tools">
+            <button id="export" class="btn" disabled><i data-i="download"></i>Скачать JSON</button>
+            <button id="run" class="btn primary"><i data-i="play"></i>Прогнать все</button>
+          </div>
+        </div>
+        <p class="intro">
+          Контрольный набор на готовом DSL. Верификатор и эмулятор сравнивают вердикты, состояния и
+          обязательные коды ошибок с эталоном.
+        </p>
+        <div id="stats"></div>
+        <div class="panel">
+          <div class="filters">
+            <input
+              id="query"
+              type="search"
+              placeholder="Поиск по названию или ID"
+              aria-label="Найти сценарий"
+            />
+            <select id="filter" aria-label="Фильтр вердиктов">
+              <option value="all">Все результаты</option>
+              <option value="yes">Приняты</option>
+              <option value="no">Отклонены</option>
+              <option value="diff">Расхождения</option>
+            </select>
+          </div>
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Сценарий</th>
+                  <th>Ожидание</th>
+                  <th>Вердикт</th>
+                  <th>Финал</th>
+                  <th>Сверка</th>
+                </tr>
+              </thead>
+              <tbody id="results"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+      <section id="ai" hidden>
+        <div class="headline"><h1>AI-конструктор</h1></div>
+        <div class="layout">
+          <div class="panel pad">
+            <h2><i data-i="stars"></i>Условия сделки</h2>
+            <p>Укажите участников, сумму, срок, условия оплаты и возврата.</p>
+            <textarea
+              id="description"
+              placeholder="Иван покупает ноутбук за 45 000 рублей…"
+              maxlength="12000"
+            ></textarea>
+            <div id="follow"></div>
+            <p class="muted" id="notice"></p>
+            <div class="row">
+              <button class="btn" id="new">Сначала</button>
+              <button class="btn primary" id="ask">Отправить в GigaChat</button>
+            </div>
+          </div>
+          <div class="panel pad">
+            <h2><i data-i="doc"></i>Анкета сделки</h2>
+            <div id="spec"></div>
+            <button class="btn primary" id="compose" disabled>
+              Создать и проверить DSL<i data-i="arrow"></i>
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+    <dialog id="dialog">
+      <div class="row">
+        <h2 id="modalTitle"></h2>
+        <button class="icon" id="close" aria-label="Закрыть"><i data-i="x"></i></button>
+      </div>
+      <div id="body"></div>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>

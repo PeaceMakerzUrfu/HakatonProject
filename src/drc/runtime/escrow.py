@@ -64,6 +64,19 @@ class EscrowMachine:
     def is_terminal(self) -> bool:
         return self.state in self.contract.terminals
 
+    @property
+    def available_actions(self) -> list[Transition]:
+        """Ручные действия с учётом ролей, неоднозначности и терминалов."""
+        return [
+            edge for edge in _moves(self.contract, self.state).values()
+            if isinstance(edge, Transition)
+        ]
+
+    @property
+    def next_deadline(self) -> int | None:
+        edge = _moves(self.contract, self.state).get(("TIMEOUT", None))
+        return self._deadline(edge) if isinstance(edge, Timeout) else None
+
     def is_deadlocked(self) -> bool:
         return not self.is_terminal and not _moves(self.contract, self.state)
 
