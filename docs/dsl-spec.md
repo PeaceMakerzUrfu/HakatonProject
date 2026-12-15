@@ -6,21 +6,25 @@
 ## Синтаксис
 
 ```ebnf
-contract   := deal_line amount_line party_line+ initial_line transition* timeout* terminal_line ;
+contract   := deal_line amount_line party_line+ initial_line transition+ timeout* terminal_line ;
 deal_line  := "deal" STRING ;
-amount_line:= "amount" INT CURRENCY ;
+amount_line:= "amount" POSITIVE_INT "RUB" ;
 party_line := "party" IDENT STRING "as" IDENT ;
-initial_line := "initial" IDENT ;
-transition := "on" EVENT ["from" IDENT] ":" IDENT "->" IDENT ;
-timeout    := "timeout" INT "d" "from" IDENT "->" IDENT ;
-terminal_line := "terminal" IDENT+ ;
+initial_line := "initial" STATE ;
+transition := "on" EVENT "from" IDENT ":" STATE "->" STATE ;
+timeout    := "timeout" POSITIVE_INT "d" "from" STATE "->" STATE ;
+terminal_line := "terminal" STATE+ ;
 ```
 
-- Комментарии: `#` до конца строки. `;` в конце строки допускается.
-- `IDENT` — `[A-Za-z_][A-Za-z0-9_]*`, состояния — заглавными.
-- `CURRENCY` — три заглавные буквы, в кейсе всегда `RUB`.
-- Порядок строк: `deal`, `amount`, `party`, `initial`, затем переходы/таймауты,
-  затем `terminal`. Парсер требует уникальных имён акторов.
+- Одна команда на строку; пустые строки разрешены. `#` начинает комментарий только вне кавычек; завершающая `;` необязательна.
+- `IDENT` — `[A-Za-z_][A-Za-z0-9_]*`; `STATE` и `EVENT` — `[A-Z_][A-Z0-9_]*`.
+- `STRING` — непустой текст в двойных кавычках без внутренних двойных кавычек и переносов строк. Экранирование не поддерживается.
+- `POSITIVE_INT` — ASCII-цифры, значение больше нуля. Валюта только RUB.
+- Порядок секций строгий, `deal`, `amount`, `initial`, `terminal` встречаются ровно один раз.
+- `from` обязателен и ссылается на идентификатор `party`, а не роль. `system` зарезервирован и не объявляется.
+- Состояния выводятся из всех ссылок в контракте; произвольные имена допустимы. Фиксированный перечень пока не утверждён.
+- События допускают расширение; `TIMEOUT` зарезервирован для команды `timeout`.
+- Не более одного таймаута на исходное состояние; конечные состояния не повторяются.
 
 ## Пример
 
@@ -32,10 +36,10 @@ party owner "Сергей" as seller
 party arbiter "Арбитраж" as arbiter
 
 initial CREATED
-on FUND from buyer: CREATED -> FUNDED
-on CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED
+on FUND from tenant: CREATED -> FUNDED
+on CONFIRM_DELIVERY from tenant: FUNDED -> DELIVERED
 on PAY from system: DELIVERED -> SETTLED
-on CANCEL from buyer: FUNDED -> REFUNDED
+on CANCEL from tenant: FUNDED -> REFUNDED
 timeout 10d from FUNDED -> REFUNDED
 terminal SETTLED REFUNDED
 ```
@@ -47,8 +51,7 @@ terminal SETTLED REFUNDED
 2. Событие применяется, только если найден переход с совпадающими
    `event`, `source` и `actor`. Иначе исполнение завершается ошибкой
    `E_TRANSITION_NOT_FOUND`.
-3. `TIMEOUT` — псевдо-событие: выбирается таймаут по текущему состоянию; если
-   таймаутов несколько — контракт неоднозначен (`V002`).
+3. `TIMEOUT` — псевдо-событие: выбирается таймаут по текущему состоянию; парсер запрещает несколько таймаутов одного состояния. Эмулятор поддерживает модельные дни: отсчёт от входа в состояние, таймаут имеет приоритет при достижении срока. Для ручного прогона также доступно событие TIMEOUT без актора. Реальные платежи не выполняются.
 4. Переход в терминальное состояние завершает контракт; дальнейшие события
    отвергаются (`E_ALREADY_TERMINAL`).
 5. Нетерминальное состояние без исходящих переходов и таймаутов = тупик
@@ -58,10 +61,18 @@ terminal SETTLED REFUNDED
 
 ## Ограничения (защита от LLM-ошибок)
 
-- Запрещены произвольный код, сетевые вызовы, чтение файлов, циклы.
-- Максимум 32 состояния, 64 перехода, 8 таймаутов, 20 шагов исполнения.
-- Все суммы — целые неотрицательные числа; валюта только `RUB`.
+- Запрещены произвольный код, сетевые вызовы и чтение файлов. Циклы графа синтаксически допустимы; их безопасность проверяется отдельно.
+- Парсер: максимум 32 состояния, 64 перехода, 8 таймаутов. Лимит 20 шагов относится к исполнению, не к парсеру. Поиск пути и исполнение ограничены 20 переходами.
+- Все суммы — целые положительные числа; валюта только `RUB`.
 - Любой DSL, не разобранный парсером, отвергается целиком (fail-closed).
+
+## Контракт парсера
+
+`parse_dsl(source: str) -> DSLContract` принимает полный текст DSL без Markdown.
+Возвращает существующий AST без изменения его структуры или выбрасывает `DSLError(ValueError)`.
+Поля ошибки: `line` (номер строки с 1; 0 для отсутствующей секции), `message`, `code`.
+Разбор прекращается на первой ошибке; частичный AST не возвращается. Парсер не исправляет текст.
+Логические тупики, достижимость, возврат средств и соответствие DealSpec проверяются отдельно.
 
 ## Коды ошибок парсера
 
@@ -70,7 +81,14 @@ terminal SETTLED REFUNDED
 | `E_PARSE_LINE` | неизвестная или некорректная строка (указан номер) |
 | `E_DUPLICATE_PARTY` | повторное имя актора |
 | `E_DUPLICATE_TRANSITION` | одинаковый (event, source, actor) |
-| `E_UNKNOWN_STATE` | переход ссылается на несуществующее состояние |
+| `E_UNKNOWN_ACTOR` | неизвестный идентификатор участника |
+| `E_DUPLICATE_SECTION` | повтор обязательной секции |
+| `E_INVALID_ORDER` | неверный порядок секций |
+| `E_INVALID_AMOUNT` | недопустимая сумма |
+| `E_INVALID_CURRENCY` | валюта не RUB |
+| `E_INVALID_TIMEOUT` | недопустимый срок |
+| `E_DUPLICATE_TIMEOUT` | повтор таймаута состояния |
+| `E_DUPLICATE_TERMINAL` | повтор конечного состояния |
 | `E_MISSING_SECTION` | отсутствует обязательная секция |
 | `E_LIMIT_EXCEEDED` | превышен лимит размера контракта |
 
@@ -78,5 +96,4 @@ terminal SETTLED REFUNDED
 
 Генерировать **только** DSL из раздела «Синтаксис», без обёрток в markdown,
 без пояснений. Если условие сделки не укладывается в DSL (например, нужно
-внешнее подтверждение банка), вернуть `Finding` `C_UNSUPPORTED_CONDITION`
-вместо выдуманного контракта.
+внешнее подтверждение банка), вернуть строку `C_UNSUPPORTED_CONDITION: <причина>`. Композер преобразует её в критический Finding без контракта. При DSLError Композер возвращает код, строку и причину модели, не более двух повторов. Промежуточные ошибки — WARNING, исчерпание попыток — CRITICAL.

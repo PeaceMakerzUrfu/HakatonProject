@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, dev]
+    branches: [main, dev, critic]
   pull_request:
-    branches: [main, dev]
+    branches: [main, dev, critic]
 
 # Обязательный статус в ruleset: context = "test".
 # Имя джоба fixtures: не переименовывайте без правки scripts/setup-github.sh.

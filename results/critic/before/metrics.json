@@ -1,0 +1,50 @@
+{
+  "all": {
+    "count": 56,
+    "TP": 22,
+    "TN": 20,
+    "FP": 1,
+    "FN": 13,
+    "accuracy": 0.75,
+    "precision": 0.9565217391304348,
+    "recall": 0.6285714285714286,
+    "f1": 0.7586206896551724,
+    "false_positive_rate": 0.047619047619047616,
+    "false_negative_rate": 0.37142857142857144,
+    "passed_percent": 64.28571428571429,
+    "median_ms": 0.055527499999999994,
+    "errors": 1
+  },
+  "baseline": {
+    "count": 12,
+    "TP": 9,
+    "TN": 3,
+    "FP": 0,
+    "FN": 0,
+    "accuracy": 1.0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "false_positive_rate": 0.0,
+    "false_negative_rate": 0.0,
+    "passed_percent": 91.66666666666667,
+    "median_ms": 0.071021,
+    "errors": 0
+  },
+  "assessment": {
+    "count": 44,
+    "TP": 13,
+    "TN": 17,
+    "FP": 1,
+    "FN": 13,
+    "accuracy": 0.6818181818181818,
+    "precision": 0.9285714285714286,
+    "recall": 0.5,
+    "f1": 0.65,
+    "false_positive_rate": 0.05555555555555555,
+    "false_negative_rate": 0.5,
+    "passed_percent": 56.81818181818182,
+    "median_ms": 0.053610000000000005,
+    "errors": 1
+  }
+}
