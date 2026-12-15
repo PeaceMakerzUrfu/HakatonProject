@@ -1,0 +1,163 @@
+[
+  {
+    "файл": "examples/delivery.dsl",
+    "критик": {
+      "attacks": [],
+      "suggested_dsl": null,
+      "verdict": "accept"
+    },
+    "итог": {
+      "case_id": "delivery",
+      "accepted": true,
+      "findings": [],
+      "simulation": {
+        "ok": true,
+        "final_state": "SETTLED=SETTLED, REFUNDED=REFUNDED, CANCEL@FUNDED(buyer)=REFUNDED, TIMEOUT@FUNDED=REFUNDED, DISPUTE@DELIVERED(buyer)=SETTLED, RESOLVE_PAY@DISPUTED(arbiter)=SETTLED, RESOLVE_REFUND@DISPUTED(arbiter)=REFUNDED, TIMEOUT@DISPUTED=REFUNDED",
+        "trace": [
+          "CREATED --FUND(buyer)--> FUNDED",
+          "FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED",
+          "DELIVERED --PAY(system)--> SETTLED",
+          "CREATED --FUND(buyer)--> FUNDED",
+          "FUNDED --CANCEL(buyer)--> REFUNDED",
+          "CREATED --FUND(buyer)--> FUNDED",
+          "FUNDED --CANCEL(buyer)--> REFUNDED",
+          "CREATED --FUND(buyer)--> FUNDED",
+          "FUNDED --TIMEOUT(7d)--> REFUNDED",
+          "CREATED --FUND(buyer)--> FUNDED",
+          "FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED",
+          "DELIVERED --DISPUTE(buyer)--> DISPUTED",
+          "DISPUTED --RESOLVE_PAY(arbiter)--> SETTLED",
+          "CREATED --FUND(buyer)--> FUNDED",
+          "FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED",
+          "DELIVERED --DISPUTE(buyer)--> DISPUTED",
+          "DISPUTED --RESOLVE_PAY(arbiter)--> SETTLED",
+          "CREATED --FUND(buyer)--> FUNDED",
+          "FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED",
+          "DELIVERED --DISPUTE(buyer)--> DISPUTED",
+          "DISPUTED --RESOLVE_REFUND(arbiter)--> REFUNDED",
+          "CREATED --FUND(buyer)--> FUNDED",
+          "FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED",
+          "DELIVERED --DISPUTE(buyer)--> DISPUTED",
+          "DISPUTED --TIMEOUT(3d)--> REFUNDED"
+        ],
+        "error": null
+      }
+    }
+  },
+  {
+    "файл": "examples/dispute_without_exit.dsl",
+    "критик": {
+      "attacks": [
+        {
+          "code": "C_FUND_LOCK",
+          "scenario": "CREATED --FUND(buyer)--> FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED --DISPUTE(buyer)--> DISPUTED; из DISPUTED нет пути в терминал.",
+          "fix": "Согласовать срок и исход спора, затем задать единый timeout из DISPUTED напрямую в согласованный терминал.",
+          "severity": "critical",
+          "priority": "critical"
+        },
+        {
+          "code": "C_FUND_LOCK",
+          "scenario": "CREATED --FUND(buyer)--> FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED --DISPUTE(buyer)--> DISPUTED --REVIEW(seller)--> REVIEWING; из REVIEWING нет пути в терминал.",
+          "fix": "Предусмотреть выход из REVIEWING к согласованному терминалу. При удержании средств согласовать срок возврата.",
+          "severity": "critical",
+          "priority": "critical"
+        }
+      ],
+      "suggested_dsl": null,
+      "verdict": "reject"
+    },
+    "итог": {
+      "case_id": "dispute_without_exit",
+      "accepted": false,
+      "findings": [
+        {
+          "code": "V003_DEADLOCK_STATE",
+          "severity": "critical",
+          "message": "из состояния DISPUTED нельзя дойти до финала",
+          "source": "verifier"
+        },
+        {
+          "code": "V003_DEADLOCK_STATE",
+          "severity": "critical",
+          "message": "из состояния REVIEWING нельзя дойти до финала",
+          "source": "verifier"
+        },
+        {
+          "code": "C_FUND_LOCK",
+          "severity": "critical",
+          "message": "Сценарий: CREATED --FUND(buyer)--> FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED --DISPUTE(buyer)--> DISPUTED; из DISPUTED нет пути в терминал.\nПравка: Согласовать срок и исход спора, затем задать единый timeout из DISPUTED напрямую в согласованный терминал.",
+          "source": "critic"
+        },
+        {
+          "code": "C_FUND_LOCK",
+          "severity": "critical",
+          "message": "Сценарий: CREATED --FUND(buyer)--> FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED --DISPUTE(buyer)--> DISPUTED --REVIEW(seller)--> REVIEWING; из REVIEWING нет пути в терминал.\nПравка: Предусмотреть выход из REVIEWING к согласованному терминалу. При удержании средств согласовать срок возврата.",
+          "source": "critic"
+        },
+        {
+          "code": "E_SIMULATION_FAILED",
+          "severity": "critical",
+          "message": "сценарий DISPUTE@DELIVERED(buyer): контракт не завершён в состоянии DISPUTED",
+          "source": "emulator"
+        }
+      ],
+      "simulation": {
+        "ok": false,
+        "final_state": "SETTLED=SETTLED, REFUNDED=REFUNDED, TIMEOUT@FUNDED=REFUNDED, DISPUTE@DELIVERED(buyer)=DISPUTED",
+        "trace": [
+          "CREATED --FUND(buyer)--> FUNDED",
+          "FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED",
+          "DELIVERED --PAY(system)--> SETTLED",
+          "CREATED --FUND(buyer)--> FUNDED",
+          "FUNDED --TIMEOUT(7d)--> REFUNDED",
+          "CREATED --FUND(buyer)--> FUNDED",
+          "FUNDED --TIMEOUT(7d)--> REFUNDED",
+          "CREATED --FUND(buyer)--> FUNDED",
+          "FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED",
+          "DELIVERED --DISPUTE(buyer)--> DISPUTED"
+        ],
+        "error": "не все сценарии завершились корректно"
+      }
+    }
+  },
+  {
+    "файл": "examples/dispute_with_exit.dsl",
+    "критик": {
+      "attacks": [],
+      "suggested_dsl": null,
+      "verdict": "accept"
+    },
+    "итог": {
+      "case_id": "dispute_with_exit",
+      "accepted": true,
+      "findings": [],
+      "simulation": {
+        "ok": true,
+        "final_state": "SETTLED=SETTLED, REFUNDED=REFUNDED, TIMEOUT@FUNDED=REFUNDED, DISPUTE@DELIVERED(buyer)=REFUNDED, TIMEOUT@DISPUTED=REFUNDED, TIMEOUT@REVIEWING=REFUNDED",
+        "trace": [
+          "CREATED --FUND(buyer)--> FUNDED",
+          "FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED",
+          "DELIVERED --PAY(system)--> SETTLED",
+          "CREATED --FUND(buyer)--> FUNDED",
+          "FUNDED --TIMEOUT(7d)--> REFUNDED",
+          "CREATED --FUND(buyer)--> FUNDED",
+          "FUNDED --TIMEOUT(7d)--> REFUNDED",
+          "CREATED --FUND(buyer)--> FUNDED",
+          "FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED",
+          "DELIVERED --DISPUTE(buyer)--> DISPUTED",
+          "DISPUTED --TIMEOUT(3d)--> REFUNDED",
+          "CREATED --FUND(buyer)--> FUNDED",
+          "FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED",
+          "DELIVERED --DISPUTE(buyer)--> DISPUTED",
+          "DISPUTED --TIMEOUT(3d)--> REFUNDED",
+          "CREATED --FUND(buyer)--> FUNDED",
+          "FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED",
+          "DELIVERED --DISPUTE(buyer)--> DISPUTED",
+          "DISPUTED --REVIEW(seller)--> REVIEWING",
+          "REVIEWING --TIMEOUT(3d)--> REFUNDED"
+        ],
+        "error": null
+      }
+    }
+  }
+]

@@ -95,6 +95,24 @@ def test_timeout_must_be_declared_separately(good_contract):
     assert "V002_RESERVED_TIMEOUT_EVENT" in codes
 
 
+def test_v002_requires_positive_timeout_and_arbiter(good_contract):
+    contract = replace(
+        parse_dsl(GOOD_DSL.replace("RESOLVE_PAY from arbiter", "RESOLVE_PAY from seller")),
+        timeouts=[Timeout(0, "FUNDED", "REFUNDED"), *good_contract.timeouts[1:]],
+    )
+    codes = {f.code for f in check_all(_contract(contract)) if f.severity is Severity.CRITICAL}
+    assert {"V002_INVALID_TIMEOUT", "V002_ARBITER_REQUIRED"} <= codes
+
+
+@pytest.mark.parametrize("timeout", ["", "timeout 3d from UNDER_REVIEW -> UNDER_REVIEW"])
+def test_dispute_cannot_depend_on_arbiter_forever(timeout):
+    dsl = GOOD_DSL.replace("timeout 3d from DISPUTED -> REFUNDED", timeout)
+    contract = parse_dsl(dsl.replace("DISPUTED", "UNDER_REVIEW"))
+    codes = {f.code for f in check_all(_contract(contract)) if f.severity is Severity.CRITICAL}
+    assert "V003_DISPUTE_NO_TIMEOUT_EXIT" in codes
+    assert "V003_DEADLOCK_STATE" not in codes
+
+
 @pytest.mark.parametrize(
     ("terminals", "severity"),
     [(["SETTLED"], Severity.WARNING), (["SETTLED", "REFUNDED"], Severity.CRITICAL)],
@@ -168,7 +186,10 @@ def test_v006_uses_the_only_reachable_timeout_without_fund(good_contract, delive
     fund, *transitions = good_contract.transitions
     contract = replace(
         good_contract,
-        transitions=[replace(fund, event="HOLD"), *transitions],
+        transitions=[
+            replace(fund, event="HOLD"),
+            *(t for t in transitions if "DISPUTED" not in (t.source, t.target)),
+        ],
         timeouts=[Timeout(7, "FUNDED", "REFUNDED"), Timeout(1, "STANDBY", "REFUNDED")],
     )
     assert check_all(_contract(contract), delivery_spec) == []

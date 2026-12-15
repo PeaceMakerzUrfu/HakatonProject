@@ -4,7 +4,7 @@ import pytest
 
 from drc.dsl import parse_dsl
 from drc.dsl.ast import Timeout, Transition
-from drc.runtime import EscrowMachine, TransitionError, find_path, simulate
+from drc.runtime import EscrowMachine, TimedEvent, TransitionError, find_path, simulate
 from drc.runtime.escrow import MAX_STEPS
 
 from conftest import GOOD_DSL
@@ -93,6 +93,87 @@ def test_dispute_is_resolvable(good_contract):
     )
     assert result.ok
     assert result.final_state == "REFUNDED"
+
+
+@pytest.mark.parametrize(
+    ("day", "accepted", "final_state"),
+    [
+        (6, True, "SETTLED"),
+        (7, False, "REFUNDED"),
+    ],
+)
+def test_timeout_has_priority_at_deadline(good_contract, day, accepted, final_state):
+    result = simulate(
+        good_contract,
+        [
+            TimedEvent(0, "FUND", "buyer"),
+            TimedEvent(day, "CONFIRM_DELIVERY", "buyer"),
+            TimedEvent(day, "PAY", "system"),
+        ],
+    )
+    assert (result.ok, result.final_state) == (accepted, final_state)
+
+
+def test_dispute_deadline_starts_on_entry_and_can_lead_to_another_timeout(good_contract):
+    contract = replace(
+        good_contract,
+        timeouts=[
+            Timeout(7, "FUNDED", "REFUNDED"),
+            Timeout(3, "DISPUTED", "WAIT_REFUND"),
+            Timeout(2, "WAIT_REFUND", "REFUNDED"),
+        ],
+    )
+    events = [
+        TimedEvent(0, "FUND", "buyer"),
+        TimedEvent(6, "CONFIRM_DELIVERY", "buyer"),
+        TimedEvent(8, "DISPUTE", "buyer"),
+    ]
+    pending = simulate(contract, events, until_day=12)
+    assert not pending.ok and pending.final_state == "WAIT_REFUND"
+    refunded = simulate(contract, events, until_day=13)
+    assert refunded.ok and refunded.final_state == "REFUNDED"
+
+
+def test_waiting_in_same_state_does_not_extend_deadline(good_contract):
+    contract = replace(
+        good_contract,
+        transitions=[
+            *good_contract.transitions,
+            Transition("WAIT", "FUNDED", "FUNDED", "buyer"),
+        ],
+    )
+    result = simulate(
+        contract,
+        [
+            TimedEvent(4, "FUND", "buyer"),
+            TimedEvent(10, "WAIT", "buyer"),
+        ],
+        until_day=11,
+    )
+    assert result.ok and result.final_state == "REFUNDED"
+
+
+def test_automatic_timeout_loop_stops_at_execution_limit(good_contract):
+    contract = replace(good_contract, timeouts=[Timeout(1, "FUNDED", "FUNDED")])
+    result = simulate(contract, [TimedEvent(0, "FUND", "buyer")], until_day=100)
+    assert not result.ok and result.final_state == "FUNDED"
+    assert len(result.trace) == MAX_STEPS
+    assert "превышен лимит исполнения" in result.error
+
+
+def test_buyer_cannot_resolve_dispute_even_with_dsl_transition():
+    contract = parse_dsl(GOOD_DSL.replace("RESOLVE_PAY from arbiter", "RESOLVE_PAY from buyer"))
+    result = simulate(
+        contract,
+        [
+            ("FUND", "buyer"),
+            ("CONFIRM_DELIVERY", "buyer"),
+            ("DISPUTE", "buyer"),
+            ("RESOLVE_PAY", "buyer"),
+        ],
+    )
+    assert not result.ok and result.final_state == "DISPUTED"
+    assert "доступно только арбитру" in result.error
 
 
 def test_invalid_transition_is_blocked(good_contract):
