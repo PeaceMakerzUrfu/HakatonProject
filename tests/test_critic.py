@@ -225,6 +225,74 @@ def test_critic_dispute_fix():
         assert after.ok and after.final_state == "REFUNDED"
         timeout = f"timeout 3d from {state} -> REFUNDED"
         assert timeout in repaired.splitlines()
+        for index, step in enumerate(after.trace, start=1):
+            print(f"{index}. {step}")
         print(f"+ {timeout}")
         print(f"Через 3 дня без действий: {before.final_state} → {after.final_state}")
     print(f"Критик: reject → {critic.report.verdict}")
+
+
+@pytest.mark.parametrize("case_id", ["CR-03", "CR-13"])
+def test_critic_payment_fix(case_id):
+    original = next(case["dsl"] for case in CASES if case["id"] == case_id)
+    repaired = (ROOT / "examples/delivery.dsl").read_text(encoding="utf-8")
+    critic, ctx = run(original)
+    assert ctx.contract.dsl == original
+    assert critic.report.verdict == "reject"
+    assert critic.report.suggested_dsl is None
+    (attack,) = critic.report.attacks
+    print(f"{case_id} · {attack.code} · {attack.priority}\n{attack.scenario}\n{attack.fix}")
+
+    delivered = [("FUND", "buyer"), ("CONFIRM_DELIVERY", "buyer")]
+    dispute = [*delivered, ("DISPUTE", "buyer")]
+    pay = ("PAY", "system")
+    resolve = ("RESOLVE_PAY", "arbiter")
+    if case_id == "CR-03":
+        assert attack.code == "C_DOUBLE_SPEND"
+        assert "PAY из DELIVERED в DISPUTED" in attack.fix
+        old = "on PAY from system: DELIVERED -> DISPUTED"
+        new = "on PAY from system: DELIVERED -> SETTLED"
+        events = [*delivered, pay, resolve]
+        before = simulate(ctx.contract.ast, events)
+        assert before.ok and before.final_state == "SETTLED"
+        assert before.trace[-2:] == [
+            "DELIVERED --PAY(system)--> DISPUTED",
+            "DISPUTED --RESOLVE_PAY(arbiter)--> SETTLED",
+        ]
+        expected_error = "контракт уже завершён в состоянии SETTLED"
+    else:
+        assert attack.code == "C_ARBITER_AUTHORITY"
+        assert "RESOLVE_PAY(buyer)" in attack.scenario and "arbiter" in attack.fix
+        old = "on RESOLVE_PAY from buyer: DISPUTED -> SETTLED"
+        new = "on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED"
+        events = [*dispute, ("RESOLVE_PAY", "buyer")]
+        before = simulate(ctx.contract.ast, events)
+        assert not before.ok and before.final_state == "DISPUTED"
+        expected_error = "событие RESOLVE_PAY доступно только арбитру"
+        assert before.error == expected_error
+
+    for index, step in enumerate(before.trace, start=1):
+        print(f"{index}. {step}")
+    if before.error:
+        print(f"Попытка {events[-1]} отклонена — {before.error}")
+    assert original.replace(old, new) == repaired
+    print(f"− {old}\n+ {new}")
+    ctx.contract = Contract("test", repaired, parse_dsl(repaired))
+    critic.run(ctx)
+    assert critic.report.verdict == "accept"
+    assert not critic.report.attacks and not ctx.findings
+    after = simulate(ctx.contract.ast, events)
+    assert not after.ok and after.error == expected_error
+    for path in ([*delivered, pay], [*dispute, resolve]):
+        result = simulate(ctx.contract.ast, path)
+        assert result.ok and result.final_state == "SETTLED"
+    print(f"Исходный путь после правки — {after.error}")
+    print(f"Критик: reject → {critic.report.verdict}")
+
+
+def test_critic_recognizes_same_arbiter_role_as_emulator():
+    critic, ctx = run(GOOD_DSL.replace("as arbiter", "as Arbiter"))
+    assert critic.report.verdict == "accept"
+    path = find_path(ctx.contract.ast, "DISPUTED")
+    assert path is not None
+    assert simulate(ctx.contract.ast, [*path, ("RESOLVE_PAY", "arbiter")]).ok

@@ -61,7 +61,7 @@ def analyze(contract: DSLContract) -> CriticReport:
     reserved_sources: set[str] = set()
     terminal_sources: set[str] = set()
     terminals = set(contract.terminals)
-    arbiters = {p.name for p in contract.parties if p.role == "arbiter" and p.name != "system"}
+    arbiters = contract.arbiters
 
     for transition in contract.transitions:
         if transition.source in terminals:
@@ -81,24 +81,28 @@ def analyze(contract: DSLContract) -> CriticReport:
             edges[state].append(("TIMEOUT", None, options[0].target))
 
     attacks: list[Attack] = []
-    queue = deque([(contract.initial, False, False, contract.initial)])
+    # Храним первую выплату для адресной правки. Для обхода важен только её факт.
+    queue = deque([(contract.initial, None, False, contract.initial)])
     visited = {(contract.initial, False, False)}
     reachable = {contract.initial: contract.initial}
     double_found = False
     funding_found = False
     while queue:
-        state, paid, funded, trace = queue.popleft()
+        state, first_payment, funded, trace = queue.popleft()
         for event, actor, target in edges[state]:
             path = f"{trace} --{event}({actor or '-'})--> {target}"
             reachable.setdefault(target, path)
-            payment = event in PAYMENT_EVENTS
+            payment = first_payment
             funding = event == "FUND" and state != target
-            if paid and payment and not double_found:
+            if event in PAYMENT_EVENTS and first_payment is None:
+                payment = f"{event} из {state} в {target}"
+            elif event in PAYMENT_EVENTS and not double_found:
                 attacks.append(Attack(
-                    "C_DOUBLE_SPEND", path,
-                    "Направить первую выплату в согласованное терминальное состояние "
-                    "и исключить повторный PAY/RESOLVE_PAY на том же пути.",
-                    ))
+                    "C_DOUBLE_SPEND",
+                    f"{path}. После первой выплаты доступна вторая через {event} из {state}.",
+                    f"Изменить переход {first_payment}. Направить первую выплату "
+                    "в согласованный терминал, чтобы исключить повторную выплату на этом пути.",
+                ))
                 double_found = True
             if funded and funding and not funding_found:
                 attacks.append(Attack(
@@ -107,10 +111,10 @@ def analyze(contract: DSLContract) -> CriticReport:
                     "этого перехода после первого удержания.",
                 ))
                 funding_found = True
-            key = (target, paid or payment, funded or funding)
+            key = (target, payment is not None, funded or funding)
             if key not in visited:
                 visited.add(key)
-                queue.append((*key, path))
+                queue.append((target, payment, funded or funding, path))
 
     predecessors: dict[str, set[str]] = defaultdict(set)
     for state, options in edges.items():
@@ -175,7 +179,8 @@ def analyze(contract: DSLContract) -> CriticReport:
             if event in RESOLUTION_EVENTS and actor not in arbiters:
                 attacks.append(Attack(
                     "C_ARBITER_AUTHORITY",
-                    f"{path} --{event}({actor or '-'})--> {target}; актор не имеет роли arbiter.",
+                    f"{path}. В DSL указан переход {event}({actor or '-'}) из {state} в {target}. "
+                    "Эмулятор отклонит действие участника без роли arbiter.",
                     f"Для {event} из {state} указать идентификатор согласованного участника "
                     "с ролью arbiter.",
                 ))

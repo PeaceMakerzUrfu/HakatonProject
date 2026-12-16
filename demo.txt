@@ -1,0 +1,42 @@
+C_FUND_LOCK · CREATED --FUND(buyer)--> FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED --DISPUTE(buyer)--> DISPUTED; из DISPUTED нет пути в терминал.
+Согласовать срок и исход спора, затем задать единый timeout из DISPUTED напрямую в согласованный терминал.
+C_FUND_LOCK · CREATED --FUND(buyer)--> FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED --DISPUTE(buyer)--> DISPUTED --REVIEW(seller)--> REVIEWING; из REVIEWING нет пути в терминал.
+Добавить выход из REVIEWING в согласованный терминал. Для возврата при бездействии согласовать срок и настроить один timeout из REVIEWING.
+1. CREATED --FUND(buyer)--> FUNDED
+2. FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED
+3. DELIVERED --DISPUTE(buyer)--> DISPUTED
+4. DISPUTED --TIMEOUT(3d)--> REFUNDED
++ timeout 3d from DISPUTED -> REFUNDED
+Через 3 дня без действий: DISPUTED → REFUNDED
+1. CREATED --FUND(buyer)--> FUNDED
+2. FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED
+3. DELIVERED --DISPUTE(buyer)--> DISPUTED
+4. DISPUTED --REVIEW(seller)--> REVIEWING
+5. REVIEWING --TIMEOUT(3d)--> REFUNDED
++ timeout 3d from REVIEWING -> REFUNDED
+Через 3 дня без действий: REVIEWING → REFUNDED
+Критик: reject → accept
+.CR-03 · C_DOUBLE_SPEND · critical
+CREATED --FUND(buyer)--> FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED --PAY(system)--> DISPUTED --RESOLVE_PAY(arbiter)--> SETTLED. После первой выплаты доступна вторая через RESOLVE_PAY из DISPUTED.
+Изменить переход PAY из DELIVERED в DISPUTED. Направить первую выплату в согласованный терминал, чтобы исключить повторную выплату на этом пути.
+1. CREATED --FUND(buyer)--> FUNDED
+2. FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED
+3. DELIVERED --PAY(system)--> DISPUTED
+4. DISPUTED --RESOLVE_PAY(arbiter)--> SETTLED
+− on PAY from system: DELIVERED -> DISPUTED
++ on PAY from system: DELIVERED -> SETTLED
+Исходный путь после правки — контракт уже завершён в состоянии SETTLED
+Критик: reject → accept
+.CR-13 · C_ARBITER_AUTHORITY · high
+CREATED --FUND(buyer)--> FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED --DISPUTE(buyer)--> DISPUTED. В DSL указан переход RESOLVE_PAY(buyer) из DISPUTED в SETTLED. Эмулятор отклонит действие участника без роли arbiter.
+Для RESOLVE_PAY из DISPUTED указать идентификатор согласованного участника с ролью arbiter.
+1. CREATED --FUND(buyer)--> FUNDED
+2. FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED
+3. DELIVERED --DISPUTE(buyer)--> DISPUTED
+Попытка ('RESOLVE_PAY', 'buyer') отклонена — событие RESOLVE_PAY доступно только арбитру
+− on RESOLVE_PAY from buyer: DISPUTED -> SETTLED
++ on RESOLVE_PAY from arbiter: DISPUTED -> SETTLED
+Исходный путь после правки — событие RESOLVE_PAY доступно только арбитру
+Критик: reject → accept
+.
+3 passed, 71 deselected in 0.03s

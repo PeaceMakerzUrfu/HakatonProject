@@ -1,0 +1,467 @@
+[
+  {
+    "case": "CR-03",
+    "before": {
+      "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> DISPUTED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\n",
+      "critic": {
+        "attacks": [
+          {
+            "code": "C_DOUBLE_SPEND",
+            "scenario": "CREATED --FUND(buyer)--> FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED --PAY(system)--> DISPUTED --RESOLVE_PAY(arbiter)--> SETTLED. После первой выплаты доступна вторая через RESOLVE_PAY из DISPUTED.",
+            "fix": "Изменить переход PAY из DELIVERED в DISPUTED. Направить первую выплату в согласованный терминал, чтобы исключить повторную выплату на этом пути.",
+            "severity": "critical",
+            "priority": "critical"
+          }
+        ],
+        "suggested_dsl": null,
+        "verdict": "reject"
+      },
+      "accepted": false,
+      "runs": [
+        {
+          "events": [
+            [
+              "FUND",
+              "buyer"
+            ],
+            [
+              "CONFIRM_DELIVERY",
+              "buyer"
+            ],
+            [
+              "PAY",
+              "system"
+            ],
+            [
+              "RESOLVE_PAY",
+              "arbiter"
+            ]
+          ],
+          "until_day": null,
+          "ok": true,
+          "final_state": "SETTLED",
+          "trace": [
+            "CREATED --FUND(buyer)--> FUNDED",
+            "FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED",
+            "DELIVERED --PAY(system)--> DISPUTED",
+            "DISPUTED --RESOLVE_PAY(arbiter)--> SETTLED"
+          ],
+          "error": null
+        }
+      ]
+    },
+    "after": {
+      "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\n",
+      "critic": {
+        "attacks": [],
+        "suggested_dsl": null,
+        "verdict": "accept"
+      },
+      "accepted": true,
+      "runs": [
+        {
+          "events": [
+            [
+              "FUND",
+              "buyer"
+            ],
+            [
+              "CONFIRM_DELIVERY",
+              "buyer"
+            ],
+            [
+              "PAY",
+              "system"
+            ],
+            [
+              "RESOLVE_PAY",
+              "arbiter"
+            ]
+          ],
+          "until_day": null,
+          "ok": false,
+          "final_state": "SETTLED",
+          "trace": [
+            "CREATED --FUND(buyer)--> FUNDED",
+            "FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED",
+            "DELIVERED --PAY(system)--> SETTLED"
+          ],
+          "error": "контракт уже завершён в состоянии SETTLED"
+        }
+      ]
+    }
+  },
+  {
+    "case": "Спор",
+    "before": {
+      "dsl": "# Оплата и возврат доступны, но из спора нет пути к финалу.\ndeal \"Доставка со спором без выхода\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non PAY from system: DELIVERED -> SETTLED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non REVIEW from seller: DISPUTED -> REVIEWING\non REOPEN from buyer: REVIEWING -> DISPUTED\n\ntimeout 7d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED\n",
+      "critic": {
+        "attacks": [
+          {
+            "code": "C_FUND_LOCK",
+            "scenario": "CREATED --FUND(buyer)--> FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED --DISPUTE(buyer)--> DISPUTED; из DISPUTED нет пути в терминал.",
+            "fix": "Согласовать срок и исход спора, затем задать единый timeout из DISPUTED напрямую в согласованный терминал.",
+            "severity": "critical",
+            "priority": "critical"
+          },
+          {
+            "code": "C_FUND_LOCK",
+            "scenario": "CREATED --FUND(buyer)--> FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED --DISPUTE(buyer)--> DISPUTED --REVIEW(seller)--> REVIEWING; из REVIEWING нет пути в терминал.",
+            "fix": "Добавить выход из REVIEWING в согласованный терминал. Для возврата при бездействии согласовать срок и настроить один timeout из REVIEWING.",
+            "severity": "critical",
+            "priority": "critical"
+          }
+        ],
+        "suggested_dsl": null,
+        "verdict": "reject"
+      },
+      "accepted": false,
+      "runs": [
+        {
+          "events": [
+            [
+              "FUND",
+              "buyer"
+            ],
+            [
+              "CONFIRM_DELIVERY",
+              "buyer"
+            ],
+            [
+              "DISPUTE",
+              "buyer"
+            ],
+            [
+              "REVIEW",
+              "seller"
+            ]
+          ],
+          "until_day": 3,
+          "ok": false,
+          "final_state": "REVIEWING",
+          "trace": [
+            "CREATED --FUND(buyer)--> FUNDED",
+            "FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED",
+            "DELIVERED --DISPUTE(buyer)--> DISPUTED",
+            "DISPUTED --REVIEW(seller)--> REVIEWING"
+          ],
+          "error": "контракт не завершён в состоянии REVIEWING"
+        },
+        {
+          "events": [
+            [
+              "FUND",
+              "buyer"
+            ],
+            [
+              "CONFIRM_DELIVERY",
+              "buyer"
+            ],
+            [
+              "DISPUTE",
+              "buyer"
+            ]
+          ],
+          "until_day": 3,
+          "ok": false,
+          "final_state": "DISPUTED",
+          "trace": [
+            "CREATED --FUND(buyer)--> FUNDED",
+            "FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED",
+            "DELIVERED --DISPUTE(buyer)--> DISPUTED"
+          ],
+          "error": "контракт не завершён в состоянии DISPUTED"
+        },
+        {
+          "events": [
+            [
+              "FUND",
+              "buyer"
+            ],
+            [
+              "CONFIRM_DELIVERY",
+              "buyer"
+            ],
+            [
+              "DISPUTE",
+              "buyer"
+            ],
+            [
+              "REVIEW",
+              "seller"
+            ],
+            [
+              "REOPEN",
+              "buyer"
+            ]
+          ],
+          "until_day": 3,
+          "ok": false,
+          "final_state": "DISPUTED",
+          "trace": [
+            "CREATED --FUND(buyer)--> FUNDED",
+            "FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED",
+            "DELIVERED --DISPUTE(buyer)--> DISPUTED",
+            "DISPUTED --REVIEW(seller)--> REVIEWING",
+            "REVIEWING --REOPEN(buyer)--> DISPUTED"
+          ],
+          "error": "контракт не завершён в состоянии DISPUTED"
+        }
+      ]
+    },
+    "after": {
+      "dsl": "# Исправленный пример: согласованный возврат из обоих состояний спора.\ndeal \"Доставка с возвратом при споре\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non PAY from system: DELIVERED -> SETTLED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non REVIEW from seller: DISPUTED -> REVIEWING\non REOPEN from buyer: REVIEWING -> DISPUTED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\ntimeout 3d from REVIEWING -> REFUNDED\nterminal SETTLED REFUNDED\n",
+      "critic": {
+        "attacks": [],
+        "suggested_dsl": null,
+        "verdict": "accept"
+      },
+      "accepted": true,
+      "runs": [
+        {
+          "events": [
+            [
+              "FUND",
+              "buyer"
+            ],
+            [
+              "CONFIRM_DELIVERY",
+              "buyer"
+            ],
+            [
+              "DISPUTE",
+              "buyer"
+            ],
+            [
+              "REVIEW",
+              "seller"
+            ]
+          ],
+          "until_day": 3,
+          "ok": true,
+          "final_state": "REFUNDED",
+          "trace": [
+            "CREATED --FUND(buyer)--> FUNDED",
+            "FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED",
+            "DELIVERED --DISPUTE(buyer)--> DISPUTED",
+            "DISPUTED --REVIEW(seller)--> REVIEWING",
+            "REVIEWING --TIMEOUT(3d)--> REFUNDED"
+          ],
+          "error": null
+        },
+        {
+          "events": [
+            [
+              "FUND",
+              "buyer"
+            ],
+            [
+              "CONFIRM_DELIVERY",
+              "buyer"
+            ],
+            [
+              "DISPUTE",
+              "buyer"
+            ]
+          ],
+          "until_day": 3,
+          "ok": true,
+          "final_state": "REFUNDED",
+          "trace": [
+            "CREATED --FUND(buyer)--> FUNDED",
+            "FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED",
+            "DELIVERED --DISPUTE(buyer)--> DISPUTED",
+            "DISPUTED --TIMEOUT(3d)--> REFUNDED"
+          ],
+          "error": null
+        },
+        {
+          "events": [
+            [
+              "FUND",
+              "buyer"
+            ],
+            [
+              "CONFIRM_DELIVERY",
+              "buyer"
+            ],
+            [
+              "DISPUTE",
+              "buyer"
+            ],
+            [
+              "REVIEW",
+              "seller"
+            ],
+            [
+              "REOPEN",
+              "buyer"
+            ]
+          ],
+          "until_day": 3,
+          "ok": true,
+          "final_state": "REFUNDED",
+          "trace": [
+            "CREATED --FUND(buyer)--> FUNDED",
+            "FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED",
+            "DELIVERED --DISPUTE(buyer)--> DISPUTED",
+            "DISPUTED --REVIEW(seller)--> REVIEWING",
+            "REVIEWING --REOPEN(buyer)--> DISPUTED",
+            "DISPUTED --TIMEOUT(3d)--> REFUNDED"
+          ],
+          "error": null
+        }
+      ]
+    }
+  },
+  {
+    "case": "CR-13",
+    "before": {
+      "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from buyer: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\n",
+      "critic": {
+        "attacks": [
+          {
+            "code": "C_ARBITER_AUTHORITY",
+            "scenario": "CREATED --FUND(buyer)--> FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED --DISPUTE(buyer)--> DISPUTED. В DSL указан переход RESOLVE_PAY(buyer) из DISPUTED в SETTLED. Эмулятор отклонит действие участника без роли arbiter.",
+            "fix": "Для RESOLVE_PAY из DISPUTED указать идентификатор согласованного участника с ролью arbiter.",
+            "severity": "critical",
+            "priority": "high"
+          }
+        ],
+        "suggested_dsl": null,
+        "verdict": "reject"
+      },
+      "accepted": false,
+      "runs": [
+        {
+          "events": [
+            [
+              "FUND",
+              "buyer"
+            ],
+            [
+              "CONFIRM_DELIVERY",
+              "buyer"
+            ],
+            [
+              "DISPUTE",
+              "buyer"
+            ],
+            [
+              "RESOLVE_PAY",
+              "buyer"
+            ]
+          ],
+          "until_day": null,
+          "ok": false,
+          "final_state": "DISPUTED",
+          "trace": [
+            "CREATED --FUND(buyer)--> FUNDED",
+            "FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED",
+            "DELIVERED --DISPUTE(buyer)--> DISPUTED"
+          ],
+          "error": "событие RESOLVE_PAY доступно только арбитру"
+        },
+        {
+          "events": [
+            [
+              "FUND",
+              "buyer"
+            ],
+            [
+              "CONFIRM_DELIVERY",
+              "buyer"
+            ],
+            [
+              "DISPUTE",
+              "buyer"
+            ],
+            [
+              "RESOLVE_PAY",
+              "arbiter"
+            ]
+          ],
+          "until_day": null,
+          "ok": false,
+          "final_state": "DISPUTED",
+          "trace": [
+            "CREATED --FUND(buyer)--> FUNDED",
+            "FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED",
+            "DELIVERED --DISPUTE(buyer)--> DISPUTED"
+          ],
+          "error": "нет перехода RESOLVE_PAY(arbiter) из состояния DISPUTED"
+        }
+      ]
+    },
+    "after": {
+      "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\n",
+      "critic": {
+        "attacks": [],
+        "suggested_dsl": null,
+        "verdict": "accept"
+      },
+      "accepted": true,
+      "runs": [
+        {
+          "events": [
+            [
+              "FUND",
+              "buyer"
+            ],
+            [
+              "CONFIRM_DELIVERY",
+              "buyer"
+            ],
+            [
+              "DISPUTE",
+              "buyer"
+            ],
+            [
+              "RESOLVE_PAY",
+              "buyer"
+            ]
+          ],
+          "until_day": null,
+          "ok": false,
+          "final_state": "DISPUTED",
+          "trace": [
+            "CREATED --FUND(buyer)--> FUNDED",
+            "FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED",
+            "DELIVERED --DISPUTE(buyer)--> DISPUTED"
+          ],
+          "error": "событие RESOLVE_PAY доступно только арбитру"
+        },
+        {
+          "events": [
+            [
+              "FUND",
+              "buyer"
+            ],
+            [
+              "CONFIRM_DELIVERY",
+              "buyer"
+            ],
+            [
+              "DISPUTE",
+              "buyer"
+            ],
+            [
+              "RESOLVE_PAY",
+              "arbiter"
+            ]
+          ],
+          "until_day": null,
+          "ok": true,
+          "final_state": "SETTLED",
+          "trace": [
+            "CREATED --FUND(buyer)--> FUNDED",
+            "FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED",
+            "DELIVERED --DISPUTE(buyer)--> DISPUTED",
+            "DISPUTED --RESOLVE_PAY(arbiter)--> SETTLED"
+          ],
+          "error": null
+        }
+      ]
+    }
+  }
+]

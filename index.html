@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Критик · Демо №213</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#162e3e;background:#f4f6f7;font:16px/1.48 system-ui,sans-serif}
+main{width:min(1020px,94%);margin:0 auto;padding:30px 0 56px}
+header,nav,.line,footer{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+header,.line{justify-content:space-between}header{font-weight:750;color:#28665e;letter-spacing:1.6px;font-size:13px}
+h1{font-size:clamp(29px,4vw,46px);margin:18px 0 5px;line-height:1.12;letter-spacing:-.04em}
+h2{font-size:22px;letter-spacing:-.02em;margin:0}p{margin:8px 0 16px}
+small,.muted{color:#526874}button,select{cursor:pointer;background:white;font:inherit;color:inherit;border:1px solid #c5d2d7;border-radius:9px;padding:10px 15px}
+button[aria-pressed=true],button.primary{color:white;background:#113f41;border-color:#113f41}
+button:hover,select:hover{border-color:#127562}button:disabled{opacity:.45;cursor:default}
+nav{margin:23px 0 16px;gap:8px}nav button{flex:1;text-align:left;font-weight:650;min-width:216px}
+article{background:white;border:1px solid #dce3e6;padding:clamp(15px,3vw,30px);border-radius:16px}
+code,pre,.tag{font:500 14px/1.6 ui-monospace,Consolas,monospace;overflow-wrap:anywhere;white-space:pre-wrap}
+.tag{background:#ffede7;color:#9c3218;border-radius:6px;padding:4px 9px;font-weight:700}
+.grid{display:grid;grid-template-columns:1.14fr 1fr 1fr;gap:1px;background:#dfe6e9;border:1px solid #dfe6e9;border-radius:10px;overflow:hidden;margin:16px 0}
+.grid>div{background:white;min-width:0;padding:13px 15px;overflow-wrap:anywhere}
+.grid .head{background:#eef3f6;font-weight:700}.grid .bad,.removed{background:#fff0eb;color:#992f16}.grid .good,.added{background:#e2f6ef;color:#075b48}
+.grid .pending{color:#6b7981;background:#f7f9fa}
+.grid small,.grid code{display:block}.grid .event{font-weight:650}.event code{font-size:13px;color:#516771}
+.diff{margin:10px 0 14px}.diff code{display:block;padding:6px 12px}
+.actions{display:flex;gap:7px;flex-wrap:wrap}.actions button,select{font-size:14px;padding:7px 11px}
+details{border-top:1px solid #dae2e6;padding:14px 0 0;margin-top:16px}summary{cursor:pointer;font-weight:650}
+pre{background:#f4f6f7;padding:12px;border-radius:7px}footer{margin-top:18px;font-size:14px}
+a{color:#086756;font-weight:650;text-underline-offset:3px}aside{font-size:14px;color:#445b69;margin-top:19px}
+@media(max-width:650px){.grid>div{padding:9px 5px}.grid,.grid code,.grid .event code{font-size:12px}.grid small{font-size:11px}nav button{padding:7px 10px}main{padding-top:15px}.tag{font-size:12px}article{padding:12px}.grid{grid-template-columns:1fr 1fr 1fr}header{font-size:11px}.actions button{padding:5px 8px}nav{margin:14px 0}h2{font-size:19px}}
+</style>
+<main>
+<header><span>КРИТИК &nbsp; / &nbsp; ДЕМО №213</span><span>45 000 ₽ &nbsp; · &nbsp; ЭСКРОУ</span></header>
+<h1>Где нарушаются условия сделки?</h1>
+<p class="muted">Три синтетических контракта. Сравните один и тот же путь до и после ручной правки.</p>
+<nav aria-label="Сценарии"><button>01　Повторная выплата</button><button>02　Спор без выхода</button><button>03　Решение без прав</button></nav>
+<article>
+<div class="line"><h2 id="title"></h2><span class="tag" id="tag"></span></div>
+<p id="lead"></p>
+<div class="line"><strong id="counter"></strong><select id="path" aria-label="Вариант пути"></select><div class="actions"><button id="restart">С начала</button><button id="next" class="primary">Шаг вперёд →</button><button id="all">Все шаги</button></div></div>
+<div class="grid" id="grid" aria-live="polite"></div>
+<h2>Правка DSL</h2><div class="diff" id="diff"></div>
+<p id="note"></p>
+<details><summary>Что предложил Критик</summary><div id="advice"></div></details>
+<details><summary>Протокол эмулятора и вердикты</summary><pre id="trace"></pre></details>
+<details><summary>Обратная связь по этому примеру</summary>
+<p>На каком шаге остался вопрос? Какие условия нужно согласовать?</p>
+<textarea id="comment" rows="3" style="width:100%;font:inherit;padding:10px" aria-label="Комментарий"></textarea>
+<div class="line"><small>Скачайте отзыв и приложите его к чату. Автоматической отправки нет.</small><button id="save">Скачать отзыв</button></div></details>
+</article>
+<aside>Показаны результаты локального прогона без LLM и реальных переводов. Вердикт относится к контракту в целом. Отказ выполнить запрещённый шаг после правки ожидаем. <br>Воспроизведение в ветке <code>feature/critic</code> · <code>21a658a</code> &nbsp; <code>python -m pytest -s tests/test_critic.py -k fix</code></aside>
+<footer><a href="critic-213.patch" download>Патч для dev</a><a href="report.json" download>Отчёт JSON</a><a href="demo.txt" download>Вывод тестов</a></footer>
+</main>
+<script>
+const data=[
+  {
+    "case": "CR-03",
+    "before": {
+      "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> DISPUTED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\n",
+      "critic": {
+        "attacks": [
+          {
+            "code": "C_DOUBLE_SPEND",
+            "scenario": "CREATED --FUND(buyer)--> FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED --PAY(system)--> DISPUTED --RESOLVE_PAY(arbiter)--> SETTLED. После первой выплаты доступна вторая через RESOLVE_PAY из DISPUTED.",
+            "fix": "Изменить переход PAY из DELIVERED в DISPUTED. Направить первую выплату в согласованный терминал, чтобы исключить повторную выплату на этом пути.",
+            "severity": "critical",
+            "priority": "critical"
+          }
+        ],
+        "suggested_dsl": null,
+        "verdict": "reject"
+      },
+      "accepted": false,
+      "runs": [
+        {
+          "events": [
+            [
+              "FUND",
+              "buyer"
+            ],
+            [
+              "CONFIRM_DELIVERY",
+              "buyer"
+            ],
+            [
+              "PAY",
+              "system"
+            ],
+            [
+              "RESOLVE_PAY",
+              "arbiter"
+            ]
+          ],
+          "until_day": null,
+          "ok": true,
+          "final_state": "SETTLED",
+          "trace": [
+            "CREATED --FUND(buyer)--> FUNDED",
+            "FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED",
+            "DELIVERED --PAY(system)--> DISPUTED",
+            "DISPUTED --RESOLVE_PAY(arbiter)--> SETTLED"
+          ],
+          "error": null
+        }
+      ]
+    },
+    "after": {
+      "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\n",
+      "critic": {
+        "attacks": [],
+        "suggested_dsl": null,
+        "verdict": "accept"
+      },
+      "accepted": true,
+      "runs": [
+        {
+          "events": [
+            [
+              "FUND",
+              "buyer"
+            ],
+            [
+              "CONFIRM_DELIVERY",
+              "buyer"
+            ],
+            [
+              "PAY",
+              "system"
+            ],
+            [
+              "RESOLVE_PAY",
+              "arbiter"
+            ]
+          ],
+          "until_day": null,
+          "ok": false,
+          "final_state": "SETTLED",
+          "trace": [
+            "CREATED --FUND(buyer)--> FUNDED",
+            "FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED",
+            "DELIVERED --PAY(system)--> SETTLED"
+          ],
+          "error": "контракт уже завершён в состоянии SETTLED"
+        }
+      ]
+    }
+  },
+  {
+    "case": "Спор",
+    "before": {
+      "dsl": "# Оплата и возврат доступны, но из спора нет пути к финалу.\ndeal \"Доставка со спором без выхода\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non PAY from system: DELIVERED -> SETTLED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non REVIEW from seller: DISPUTED -> REVIEWING\non REOPEN from buyer: REVIEWING -> DISPUTED\n\ntimeout 7d from FUNDED -> REFUNDED\nterminal SETTLED REFUNDED\n",
+      "critic": {
+        "attacks": [
+          {
+            "code": "C_FUND_LOCK",
+            "scenario": "CREATED --FUND(buyer)--> FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED --DISPUTE(buyer)--> DISPUTED; из DISPUTED нет пути в терминал.",
+            "fix": "Согласовать срок и исход спора, затем задать единый timeout из DISPUTED напрямую в согласованный терминал.",
+            "severity": "critical",
+            "priority": "critical"
+          },
+          {
+            "code": "C_FUND_LOCK",
+            "scenario": "CREATED --FUND(buyer)--> FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED --DISPUTE(buyer)--> DISPUTED --REVIEW(seller)--> REVIEWING; из REVIEWING нет пути в терминал.",
+            "fix": "Добавить выход из REVIEWING в согласованный терминал. Для возврата при бездействии согласовать срок и настроить один timeout из REVIEWING.",
+            "severity": "critical",
+            "priority": "critical"
+          }
+        ],
+        "suggested_dsl": null,
+        "verdict": "reject"
+      },
+      "accepted": false,
+      "runs": [
+        {
+          "events": [
+            [
+              "FUND",
+              "buyer"
+            ],
+            [
+              "CONFIRM_DELIVERY",
+              "buyer"
+            ],
+            [
+              "DISPUTE",
+              "buyer"
+            ],
+            [
+              "REVIEW",
+              "seller"
+            ]
+          ],
+          "until_day": 3,
+          "ok": false,
+          "final_state": "REVIEWING",
+          "trace": [
+            "CREATED --FUND(buyer)--> FUNDED",
+            "FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED",
+            "DELIVERED --DISPUTE(buyer)--> DISPUTED",
+            "DISPUTED --REVIEW(seller)--> REVIEWING"
+          ],
+          "error": "контракт не завершён в состоянии REVIEWING"
+        },
+        {
+          "events": [
+            [
+              "FUND",
+              "buyer"
+            ],
+            [
+              "CONFIRM_DELIVERY",
+              "buyer"
+            ],
+            [
+              "DISPUTE",
+              "buyer"
+            ]
+          ],
+          "until_day": 3,
+          "ok": false,
+          "final_state": "DISPUTED",
+          "trace": [
+            "CREATED --FUND(buyer)--> FUNDED",
+            "FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED",
+            "DELIVERED --DISPUTE(buyer)--> DISPUTED"
+          ],
+          "error": "контракт не завершён в состоянии DISPUTED"
+        },
+        {
+          "events": [
+            [
+              "FUND",
+              "buyer"
+            ],
+            [
+              "CONFIRM_DELIVERY",
+              "buyer"
+            ],
+            [
+              "DISPUTE",
+              "buyer"
+            ],
+            [
+              "REVIEW",
+              "seller"
+            ],
+            [
+              "REOPEN",
+              "buyer"
+            ]
+          ],
+          "until_day": 3,
+          "ok": false,
+          "final_state": "DISPUTED",
+          "trace": [
+            "CREATED --FUND(buyer)--> FUNDED",
+            "FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED",
+            "DELIVERED --DISPUTE(buyer)--> DISPUTED",
+            "DISPUTED --REVIEW(seller)--> REVIEWING",
+            "REVIEWING --REOPEN(buyer)--> DISPUTED"
+          ],
+          "error": "контракт не завершён в состоянии DISPUTED"
+        }
+      ]
+    },
+    "after": {
+      "dsl": "# Исправленный пример: согласованный возврат из обоих состояний спора.\ndeal \"Доставка с возвратом при споре\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non PAY from system: DELIVERED -> SETTLED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non REVIEW from seller: DISPUTED -> REVIEWING\non REOPEN from buyer: REVIEWING -> DISPUTED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\ntimeout 3d from REVIEWING -> REFUNDED\nterminal SETTLED REFUNDED\n",
+      "critic": {
+        "attacks": [],
+        "suggested_dsl": null,
+        "verdict": "accept"
+      },
+      "accepted": true,
+      "runs": [
+        {
+          "events": [
+            [
+              "FUND",
+              "buyer"
+            ],
+            [
+              "CONFIRM_DELIVERY",
+              "buyer"
+            ],
+            [
+              "DISPUTE",
+              "buyer"
+            ],
+            [
+              "REVIEW",
+              "seller"
+            ]
+          ],
+          "until_day": 3,
+          "ok": true,
+          "final_state": "REFUNDED",
+          "trace": [
+            "CREATED --FUND(buyer)--> FUNDED",
+            "FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED",
+            "DELIVERED --DISPUTE(buyer)--> DISPUTED",
+            "DISPUTED --REVIEW(seller)--> REVIEWING",
+            "REVIEWING --TIMEOUT(3d)--> REFUNDED"
+          ],
+          "error": null
+        },
+        {
+          "events": [
+            [
+              "FUND",
+              "buyer"
+            ],
+            [
+              "CONFIRM_DELIVERY",
+              "buyer"
+            ],
+            [
+              "DISPUTE",
+              "buyer"
+            ]
+          ],
+          "until_day": 3,
+          "ok": true,
+          "final_state": "REFUNDED",
+          "trace": [
+            "CREATED --FUND(buyer)--> FUNDED",
+            "FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED",
+            "DELIVERED --DISPUTE(buyer)--> DISPUTED",
+            "DISPUTED --TIMEOUT(3d)--> REFUNDED"
+          ],
+          "error": null
+        },
+        {
+          "events": [
+            [
+              "FUND",
+              "buyer"
+            ],
+            [
+              "CONFIRM_DELIVERY",
+              "buyer"
+            ],
+            [
+              "DISPUTE",
+              "buyer"
+            ],
+            [
+              "REVIEW",
+              "seller"
+            ],
+            [
+              "REOPEN",
+              "buyer"
+            ]
+          ],
+          "until_day": 3,
+          "ok": true,
+          "final_state": "REFUNDED",
+          "trace": [
+            "CREATED --FUND(buyer)--> FUNDED",
+            "FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED",
+            "DELIVERED --DISPUTE(buyer)--> DISPUTED",
+            "DISPUTED --REVIEW(seller)--> REVIEWING",
+            "REVIEWING --REOPEN(buyer)--> DISPUTED",
+            "DISPUTED --TIMEOUT(3d)--> REFUNDED"
+          ],
+          "error": null
+        }
+      ]
+    }
+  },
+  {
+    "case": "CR-13",
+    "before": {
+      "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from buyer: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\n",
+      "critic": {
+        "attacks": [
+          {
+            "code": "C_ARBITER_AUTHORITY",
+            "scenario": "CREATED --FUND(buyer)--> FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED --DISPUTE(buyer)--> DISPUTED. В DSL указан переход RESOLVE_PAY(buyer) из DISPUTED в SETTLED. Эмулятор отклонит действие участника без роли arbiter.",
+            "fix": "Для RESOLVE_PAY из DISPUTED указать идентификатор согласованного участника с ролью arbiter.",
+            "severity": "critical",
+            "priority": "high"
+          }
+        ],
+        "suggested_dsl": null,
+        "verdict": "reject"
+      },
+      "accepted": false,
+      "runs": [
+        {
+          "events": [
+            [
+              "FUND",
+              "buyer"
+            ],
+            [
+              "CONFIRM_DELIVERY",
+              "buyer"
+            ],
+            [
+              "DISPUTE",
+              "buyer"
+            ],
+            [
+              "RESOLVE_PAY",
+              "buyer"
+            ]
+          ],
+          "until_day": null,
+          "ok": false,
+          "final_state": "DISPUTED",
+          "trace": [
+            "CREATED --FUND(buyer)--> FUNDED",
+            "FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED",
+            "DELIVERED --DISPUTE(buyer)--> DISPUTED"
+          ],
+          "error": "событие RESOLVE_PAY доступно только арбитру"
+        },
+        {
+          "events": [
+            [
+              "FUND",
+              "buyer"
+            ],
+            [
+              "CONFIRM_DELIVERY",
+              "buyer"
+            ],
+            [
+              "DISPUTE",
+              "buyer"
+            ],
+            [
+              "RESOLVE_PAY",
+              "arbiter"
+            ]
+          ],
+          "until_day": null,
+          "ok": false,
+          "final_state": "DISPUTED",
+          "trace": [
+            "CREATED --FUND(buyer)--> FUNDED",
+            "FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED",
+            "DELIVERED --DISPUTE(buyer)--> DISPUTED"
+          ],
+          "error": "нет перехода RESOLVE_PAY(arbiter) из состояния DISPUTED"
+        }
+      ]
+    },
+    "after": {
+      "dsl": "# Корректный контракт: «деньги после получения товара»\ndeal \"Доставка ноутбука\"\namount 45000 RUB\nparty buyer \"Иван\" as buyer\nparty seller \"Магазин\" as seller\nparty arbiter \"Арбитраж\" as arbiter\n\ninitial CREATED\non FUND from buyer: CREATED -> FUNDED\non CONFIRM_DELIVERY from buyer: FUNDED -> DELIVERED\non CANCEL from buyer: FUNDED -> REFUNDED\non DISPUTE from buyer: DELIVERED -> DISPUTED\non PAY from system: DELIVERED -> SETTLED\non RESOLVE_PAY from arbiter: DISPUTED -> SETTLED\non RESOLVE_REFUND from arbiter: DISPUTED -> REFUNDED\n\ntimeout 7d from FUNDED -> REFUNDED\ntimeout 3d from DISPUTED -> REFUNDED\nterminal SETTLED REFUNDED\n",
+      "critic": {
+        "attacks": [],
+        "suggested_dsl": null,
+        "verdict": "accept"
+      },
+      "accepted": true,
+      "runs": [
+        {
+          "events": [
+            [
+              "FUND",
+              "buyer"
+            ],
+            [
+              "CONFIRM_DELIVERY",
+              "buyer"
+            ],
+            [
+              "DISPUTE",
+              "buyer"
+            ],
+            [
+              "RESOLVE_PAY",
+              "buyer"
+            ]
+          ],
+          "until_day": null,
+          "ok": false,
+          "final_state": "DISPUTED",
+          "trace": [
+            "CREATED --FUND(buyer)--> FUNDED",
+            "FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED",
+            "DELIVERED --DISPUTE(buyer)--> DISPUTED"
+          ],
+          "error": "событие RESOLVE_PAY доступно только арбитру"
+        },
+        {
+          "events": [
+            [
+              "FUND",
+              "buyer"
+            ],
+            [
+              "CONFIRM_DELIVERY",
+              "buyer"
+            ],
+            [
+              "DISPUTE",
+              "buyer"
+            ],
+            [
+              "RESOLVE_PAY",
+              "arbiter"
+            ]
+          ],
+          "until_day": null,
+          "ok": true,
+          "final_state": "SETTLED",
+          "trace": [
+            "CREATED --FUND(buyer)--> FUNDED",
+            "FUNDED --CONFIRM_DELIVERY(buyer)--> DELIVERED",
+            "DELIVERED --DISPUTE(buyer)--> DISPUTED",
+            "DISPUTED --RESOLVE_PAY(arbiter)--> SETTLED"
+          ],
+          "error": null
+        }
+      ]
+    }
+  }
+];
+const $=id=>document.getElementById(id);
+const buttons=Array.from(document.querySelectorAll('nav button'));
+const info=[
+['Два события выплаты на одном пути','После PAY система открывает спор. Арбитр может выполнить RESOLVE_PAY, хотя первая выплата уже предусмотрена.','Первый PAY завершает сделку. Если покупатель открывает спор до выплаты, арбитр по-прежнему может принять решение.',['Основной путь']],
+['Деньги остаются в споре','Продавец берёт спор на рассмотрение. Покупатель может открыть его снова. Из обоих состояний нет пути к выплате или возврату.','В примере выбран возврат через три дня бездействия в каждом состоянии. Переход между состояниями запускает отсчёт заново. Для ограничения общей длительности спора нужен отдельный срок.',['Рассмотрение','Открытие спора','Повторное открытие']],
+['Кто может решить спор?','В DSL покупатель указан вместо арбитра. Эмулятор блокирует покупателя, а у арбитра до правки нет перехода для выплаты. Сравните обоих участников.','Правка возвращает полномочия арбитру. Выберите его путь, чтобы увидеть успешную выплату. Попытка покупателя отклоняется в обеих версиях.',['Попытка покупателя','Решение арбитра']]
+];
+const actors={buyer:'Покупатель',seller:'Продавец',arbiter:'Арбитр',system:'Система'};
+const action={FUND:'Взнос',CONFIRM_DELIVERY:'Подтверждение доставки',DISPUTE:'Открытие спора',REVIEW:'Рассмотрение',REOPEN:'Повторное открытие',PAY:'Выплата',RESOLVE_PAY:'Решение о выплате'};
+let current=0,steps=0;
+const drafts={};
+function cell(parent,type,cls,content){const node=document.createElement(type);node.className=cls;node.textContent=content;parent.append(node);return node}
+function draw(limit=100){
+ const i=current,d=data[i],n=$('path').selectedIndex,b=d.before.runs[n],a=d.after.runs[n];
+ const count=b.events.length+(i===1?1:0);steps=Math.min(limit,count);
+ $('counter').textContent='Шаг '+steps+' из '+count;
+ $('next').disabled=$('all').disabled=steps===count;
+ $('restart').disabled=!steps;
+ const grid=$('grid'); grid.replaceChildren();
+ cell(grid,'div','head','Действие');
+ cell(grid,'div','head bad','До · '+d.before.critic.verdict);
+ cell(grid,'div','head good','После · '+d.after.critic.verdict);
+ for(let j=0;j<count;j++){
+  const [event,who]=b.events[j]||['TIMEOUT','system'];
+  const heading=cell(grid,'div','event',(j+1)+'. '+(event==='TIMEOUT'?'Три дня без действий':action[event]));
+  cell(heading,'small','',actors[who]);cell(heading,'code','',event);
+  [b,a].forEach((r,k)=>{
+   if(j>=steps){cell(grid,'div','pending','…');return}
+   const line=r.trace[j], from=line?line.split(' ')[0]:r.final_state,to=line?line.split(' ').pop():null;
+   const note=j<2?'':i===0?([['Первая выплата. Спор открыт','Вторая выплата'],['Единственная выплата','Отказ. Сделка завершена']][k][j-2]):
+    i===1?(event==='TIMEOUT'?(k?'Возврат по таймауту':'Средства заблокированы'):j===4?'Снова в споре':''):
+    j===3?(n===0?'Отказ. Нет полномочий':k?'Решение исполнено':'Отказ. Нет перехода'):'';
+   const box=cell(grid,'div',note?(k?'good':'bad'):'','');
+   cell(box,'code','',from+(to?' → '+to:' → отказ').replace(' → отказ',event==='TIMEOUT'?' → '+from:' → отказ'));
+   if(note)cell(box,'span','',note)
+  })
+ }
+ $('trace').textContent=JSON.stringify({before:b,after:a,critic:[d.before.critic.verdict,d.after.critic.verdict]},null,2);
+}
+function choose(i){
+ current=i;buttons.forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)));
+ const [title,lead,note,paths]=info[i],d=data[i],issues=d.before.critic.attacks;
+ $('title').textContent=title;$('lead').textContent=lead;$('note').textContent=note;
+ $('tag').textContent=issues[0].code+' · '+issues[0].priority;
+ $('path').replaceChildren(...paths.map(x=>new Option(x)));$('path').hidden=paths.length===1;
+ $('comment').value=drafts[i]||'';
+ $('advice').replaceChildren();issues.forEach(x=>{cell($('advice'),'pre','',x.scenario);cell($('advice'),'p','',x.fix)});
+ $('diff').replaceChildren();
+ for(const [x,y,cls,sign] of [[d.before,d.after,'removed','−'],[d.after,d.before,'added','+']]){
+ for(const line of x.dsl.split('\n'))if(/^(on |timeout )/.test(line)&&!y.dsl.split('\n').includes(line))cell($('diff'),'code',cls,sign+' '+line);
+ }
+ draw()
+}
+buttons.forEach((b,k)=>b.onclick=()=>choose(k));
+$('path').onchange=()=>draw();$('next').onclick=()=>draw(steps+1);$('all').onclick=()=>draw();$('restart').onclick=()=>draw(0);
+$('comment').oninput=()=>drafts[current]=$('comment').value;
+$('save').onclick=()=>{
+ const link=document.createElement('a'),d=data[current];
+ link.href=URL.createObjectURL(new Blob(['№213 · 21a658a · '+d.case+' · '+d.before.critic.attacks[0].code+'\n'+$('path').selectedOptions[0].text+' · шаг '+steps+'\n'+$('comment').value],{type:'text/plain;charset=utf-8'}));
+ link.download='feedback-213-'+current+'.txt';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+};
+choose(0)
+</script></html>
