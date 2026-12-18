@@ -1,7 +1,18 @@
-# DRC — AI-контракты для цифрового рубля
+<div align="center">
 
-> **Понимает сделку на русском → собирает контракт → проверяет риски → проигрывает сценарии в песочнице.**  
-> Прототип хакатона: реальные платежи не выполняются.
+# 🏦 DRC — AI-контракты для цифрового рубля
+
+**Понимает сделку на русском → собирает контракт → проверяет риски → проигрывает сценарии в песочнице.**
+
+*Прототип хакатона: реальные платежи не выполняются.*
+
+[![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![GigaChat](https://img.shields.io/badge/GigaChat-API-2E8B57?style=for-the-badge)](https://developers.sber.ru/portal/products/gigachat)
+[![pytest](https://img.shields.io/badge/pytest-tests-0A9EDC?style=for-the-badge&logo=pytest&logoColor=white)](https://docs.pytest.org/)
+[![Ruff](https://img.shields.io/badge/Ruff-lint-D7FF64?style=for-the-badge&logo=ruff&logoColor=black)](https://docs.astral.sh/ruff/)
+[![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-CI-2088FF?style=for-the-badge&logo=githubactions&logoColor=white)](https://github.com/PeaceMakerzUrfu/HakatonProject/actions)
+
+</div>
 
 ---
 
@@ -47,21 +58,20 @@ flowchart LR
 | **Критик** | Ищет уязвимости и предлагает правки | Отчёт об атаках/рисках |
 | **Эмулятор** | Проигрывает сценарии в песочнице | Трасса выполнения + итог |
 
-## Технологии
+## 🛠 Стек и инструменты
 
-| Категория | Стек |
-|---|---|
-| **Язык** | Python 3.11+ |
-| **LLM** | GigaChat API (интервьюер и композер) |
-| **Контрактный формат** | Собственный DSL + парсер/AST |
-| **Проверки** | Формальный верификатор правил `V001–V006`, статический критик графа состояний |
-| **Исполнение** | Детерминированный runtime/эмулятор машины состояний (песочница) |
-| **Интерфейс** | Локальный веб-UI (HTML/CSS/JavaScript) + Python HTTP-сервер |
-| **CLI** | `drc` (Python, argparse) |
-| **Тесты** | pytest |
-| **Качество кода** | Ruff |
-| **CI/CD** | GitHub Actions (проверка `test`) |
-| **Данные** | JSON-датасеты кейсов и сценариев |
+- **Python 3.11+** — основной язык проекта
+- **GigaChat API** — LLM для интервьюера и композера (уточнение условий и генерация DSL из анкеты)
+- **Собственный DSL** — текстовый формат контракта + парсер и AST (`src/drc/dsl/`)
+- **Верификатор** — формальные проверки правил `V001–V006` (тупики, неоднозначности, сроки, арбитраж, сумма)
+- **Критик** — статический анализ графа состояний: зависшие средства, двойная выплата, неверный арбитр, рискованные действия
+- **Runtime / эмулятор** — детерминированная машина состояний для проигрывания сценариев в песочнице (без реальных платежей)
+- **Веб-интерфейс** — локальный демо-UI на HTML/CSS/JavaScript + встроенный Python HTTP-сервер (`src/drc/ui/`, `start_ui.pyw`)
+- **CLI** — команды `drc check`, `drc scenarios`, `drc interview` (Python, `argparse`)
+- **pytest** — автотесты пайплайна, DSL, верификатора, эмулятора и агентов
+- **Ruff** — линтинг и контроль качества кода
+- **GitHub Actions** — CI-проверка `test` на push/PR
+- **JSON** — датасеты кейсов и сценариев (`data/`, `examples/`)
 
 ## Структура проекта
 
@@ -87,7 +97,7 @@ HakatonProject/
 ├── data/                  # Кейсы и escrow-сценарии
 ├── examples/              # Примеры DSL-контрактов
 ├── docs/                  # Архитектура, DSL-спека, метрики, демо
-├── scripts/              # Служебные скрипты
+├── scripts/               # Служебные скрипты
 ├── start_ui.pyw           # Запуск веб-интерфейса
 ├── Makefile               # Быстрые команды
 └── .env.example           # Шаблон настроек GigaChat
