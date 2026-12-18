@@ -35,3 +35,4 @@ logs/
 .vscode/*
 !.vscode/settings.json
 .DS_Store
+output/
