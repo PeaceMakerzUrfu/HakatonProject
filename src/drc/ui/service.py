@@ -152,6 +152,38 @@ def interview(data):
     }
 
 
+def _normalize_spec_for_compose(spec_data: dict) -> dict:
+    spec = dict(spec_data)
+    parties = []
+    used: set[str] = set()
+    role_defaults = {
+        "buyer": "buyer", "seller": "seller", "provider": "provider",
+        "client": "client", "arbiter": "arbiter", "mediator": "mediator",
+        "agent": "agent", "landlord": "landlord", "tenant": "tenant",
+    }
+    for i, party in enumerate(spec.get("parties") or [], start=1):
+        party = dict(party)
+        ident = (party.get("identifier") or "").strip()
+        role = (party.get("role") or "").strip()
+        if not ident:
+            base = role_defaults.get(role, role) or f"party{i}"
+            ident = base
+            n = 2
+            while ident in used:
+                ident = f"{base}{n}"
+                n += 1
+        party["identifier"] = ident
+        used.add(ident)
+        if not party.get("name"):
+            party["name"] = ident
+        parties.append(party)
+    spec["parties"] = parties
+    # Ensure clauses are a list; keep as-is (composer/LLM handles semantics).
+    spec.setdefault("clauses", [])
+    spec.setdefault("currency", "RUB")
+    return spec
+
+
 def api(action, data):
     if action == "catalog":
         return catalog()
@@ -167,14 +199,15 @@ def api(action, data):
         try:
             if action == "interview":
                 return interview(data)
-            spec = load_spec(data["spec"])
+            spec_data = _normalize_spec_for_compose(data["spec"])
+            spec = load_spec(spec_data)
             ctx = PipelineContext(spec.raw_text, spec.case_id, spec=spec)
             Composer().run(ctx)
             if ctx.contract is None:
                 raise InputError(ctx.findings[-1].message)
             return {
                 "source": ctx.contract.dsl,
-                "spec": data["spec"],
+                "spec": spec_data,
                 "notes": [f.message for f in ctx.findings],
             }
         except GigaChatError:
